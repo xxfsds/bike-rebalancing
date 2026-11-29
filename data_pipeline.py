@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from pathlib import Path
 
 import config as C
 
@@ -219,10 +220,20 @@ def station_table(df: pd.DataFrame) -> pd.DataFrame:
 
 def station_profiles(df: pd.DataFrame) -> np.ndarray:
     """每个站点的 24 维小时需求曲线，作为聚类的输入特征。"""
-    prof = df.groupby(["station_id", "hour"], observed=True)["demand"].mean().unstack()
-    prof = prof.fillna(0.0)
-    prof = prof.div(prof.mean(axis=1).replace(0, 1), axis=0)   # 按站点归一，突出形状差异
-    return prof.to_numpy()
+    prof = (
+        df.groupby(["station_id", "hour"], observed=True)["demand"]
+        .mean()
+        .unstack()
+    )
+
+    # 强制为 0-23 共 24 维
+    prof = prof.reindex(columns=range(24), fill_value=0.0).fillna(0.0)
+
+    # 按站点均值归一化，突出曲线形状差异
+    row_mean = prof.mean(axis=1)
+    prof = prof.div(row_mean.where(row_mean != 0, 1.0), axis=0)
+
+    return prof.to_numpy(dtype=float)
 
 
 def cluster_stations(profiles: np.ndarray, k_range=range(2, 11), seed: int = 0):
@@ -274,9 +285,55 @@ def run(n_stations: int = C.N_STATIONS, days: int = C.DAYS, seed: int = 0, raw_p
 
 if __name__ == "__main__":
     d, s, k_tab = run()
+
     print("\n[自测] clean 列:", list(d.columns))
     print("[自测] 各档需求计数:\n", d["demand_level"].value_counts().to_string())
     print("[自测] 站点簇分布:\n", s["cluster"].value_counts().sort_index().to_string())
-    assert d["demand"].isna().sum() == 0, "存在缺失值"
+
+    required_cols = {
+        "datetime", "station_id", "hour", "dow", "is_weekend", "season",
+        "weather", "temp", "hum", "windspeed", "is_rush", "lag_1",
+        "lag_24", "roll_24", "demand", "demand_level",
+    }
+    assert required_cols.issubset(d.columns), "clean.csv 字段不完整"
+
+    assert d[["datetime", "station_id"]].notna().all().all(), "时间或站点编号缺失"
+    assert not d[["datetime", "station_id"]].duplicated().any(), "存在重复站点时间戳"
+    assert d[["demand", "lag_1", "lag_24", "roll_24"]].notna().all().all(), \
+        "目标或滞后特征存在缺失"
+
+    for _, g in d.groupby("station_id", observed=True):
+        gaps = g.sort_values("datetime")["datetime"].diff().dropna()
+        assert (gaps == pd.Timedelta(hours=1)).all(), "站点时间序列存在断点"
+
+    norm_cols = [c for c in d.columns if c.endswith("_n")]
+    assert norm_cols, "缺少归一化字段"
+    norm_values = d[norm_cols].to_numpy(dtype=float)
+    assert np.isfinite(norm_values).all(), "归一化字段存在 NaN/Inf"
+    assert ((norm_values >= 0.0) & (norm_values <= 1.0)).all(), \
+        "归一化字段超出 [0,1]"
+
+    expected_roll = d.groupby("station_id", observed=True)["demand"].transform(
+        lambda s: s.shift(1).rolling(24, min_periods=6).mean()
+    )
+    expected_roll = d.assign(_expected_roll=expected_roll).groupby(
+        "station_id", observed=True
+    )["_expected_roll"].transform(lambda s: s.fillna(s.mean()))
+    assert np.allclose(d["roll_24"], expected_roll), \
+        "roll_24 仍然存在跨站点计算"
+
+    assert set(k_tab["k"]) == set(range(2, 11)), "E1 的 k 范围必须是 2..10"
     assert len(s) == d["station_id"].nunique(), "站点数与数据不一致"
+
+    saved_stations = pd.read_csv(C.DATA_DIR / "stations.csv")
+    saved_e1 = pd.read_csv(C.RES_DIR / "E1_cluster.csv")
+    merged = saved_stations[["station_id", "cluster"]].merge(
+        saved_e1, on="station_id", suffixes=("_stations", "_e1")
+    )
+
+    assert len(merged) == len(saved_stations) == len(saved_e1), \
+        "站点表与 E1 结果行数不一致"
+    assert (merged["cluster_stations"] == merged["cluster_e1"]).all(), \
+        "stations.csv 与 E1_cluster.csv 标签不一致"
+
     print("\n[自测] PASSED")
