@@ -154,7 +154,9 @@ def add_lag_features(df: pd.DataFrame) -> pd.DataFrame:
     g = df.groupby("station_id", observed=True)["demand"]
     for lag in C.LAGS:
         df[f"lag_{lag}"] = g.shift(lag)
-    df["roll_24"] = g.shift(1).rolling(24, min_periods=6).mean()
+    df["roll_24"] = g.transform(
+    lambda s: s.shift(1).rolling(24, min_periods=6).mean()
+    )
     # 首尾缺失用站点均值回填，保证 predictions.csv 与 clean.csv 行数对齐
     for col in [f"lag_{k}" for k in C.LAGS] + ["roll_24"]:
         df[col] = df.groupby("station_id", observed=True)[col].transform(
