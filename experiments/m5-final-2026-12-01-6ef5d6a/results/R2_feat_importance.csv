@@ -1,0 +1,13 @@
+feature,importance
+lag_24,0.7942
+lag_1,0.0489
+weather,0.0392
+hour,0.0389
+roll_24,0.0356
+is_rush,0.0142
+temp,0.0068
+windspeed,0.0062
+hum,0.0062
+season,0.0049
+dow,0.0044
+is_weekend,0.0004

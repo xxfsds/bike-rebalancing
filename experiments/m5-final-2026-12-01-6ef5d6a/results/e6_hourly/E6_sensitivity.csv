@@ -1,0 +1,5 @@
+noise_level,final_cost,cost_std,regret_pct,regret_std,rounds,delta_pct,delta_std,noise_mode
+0.0,108.8,13.703,0.32,5.5,20,0.0,0.0,hourly
+0.05,109.5,14.155,0.88,5.03,20,0.62,1.97,hourly
+0.1,109.1,14.47,0.46,4.52,20,0.27,3.66,hourly
+0.2,111.3,15.431,2.42,5.39,20,2.19,4.15,hourly

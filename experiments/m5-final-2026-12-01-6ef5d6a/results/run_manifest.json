@@ -1,0 +1,159 @@
+{
+  "status": "complete",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "stations": 40,
+  "days": 60,
+  "budget": 3000,
+  "fast": false,
+  "skip_e7": false,
+  "input": {
+    "source": "synthetic",
+    "start_date": "2026-09-01"
+  },
+  "environment": {
+    "git_head": "6ef5d6a8a51ad306c39ac9354a6eea58df826650",
+    "source_sha256": {
+      "config.py": "738452fb9dda37033cc7d2f901a31c37b4ace772e5248f02dc192f669e65ee78",
+      "data_pipeline.py": "7db57692cbd32c958bead9c56455e909d79a60c437b4a96b0f7a69b6a0f071d5",
+      "forecast.py": "453f86f8df78c70406b7027634a86a8162a53f5a6e0b471a186e68cb7a444428",
+      "optimize.py": "8697c259a1b6347a37b5f2b8c10bef373c404bc08f3ed5f20419f5c6d7fe738f",
+      "plot_E1.py": "b52d703fea2de3490cbb2d6e2635904093ce69289d01b53d1dd6d6ac4924916b",
+      "report.py": "03861a36ad7af0d5aa1a36a93229c8e37715a3ae8202ed821fb0f8ded456b41a",
+      "routing.py": "eff0d5f3d9510c746c9c8b0dc1387452562d196d106e8fca8cbb9fd81792be38",
+      "run_all.py": "cf220a8762f10c798883671b19bf00a8ef2a442aac71311a23c1aa88a260dfc6",
+      "requirements.txt": "0adbed7585f596c49b4b39432e24d044f1f73792dd842c587feadd3f44791f89"
+    },
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26100-SP0",
+    "packages": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.1",
+      "scipy": "1.18.1",
+      "scikit-learn": "1.9.1",
+      "matplotlib": "3.11.2"
+    }
+  },
+  "n_jobs": 1,
+  "cv_splits": 5,
+  "test_fraction": 0.2,
+  "stage_seeds": {
+    "e1": 0,
+    "e2": [
+      0,
+      1,
+      2
+    ],
+    "e3_eval": [
+      0,
+      1,
+      2
+    ],
+    "e3_config": 0,
+    "e4": 0,
+    "r2": 0,
+    "predict_all": 0,
+    "routing": 7,
+    "e5_context": 0,
+    "e5": [
+      0,
+      1,
+      2
+    ],
+    "e6": 0,
+    "e7": 0
+  },
+  "dispatch": {
+    "n_visit": 25,
+    "fleet": 3,
+    "vehicle_capacity": 8,
+    "quota": 25,
+    "unmet_penalty": 2.0
+  },
+  "e5_runs_per_seed": 5,
+  "e6": {
+    "levels": [
+      0.0,
+      0.05,
+      0.1,
+      0.2
+    ],
+    "rounds": 20,
+    "seed": 0,
+    "budget": 3000,
+    "modes": {
+      "hourly": "results/e6_hourly/E6_sensitivity.csv",
+      "station": "results/E6_sensitivity.csv"
+    },
+    "round_details": {
+      "hourly": "results/e6_hourly/E6_sensitivity_rounds.csv",
+      "station": "results/E6_sensitivity_rounds.csv"
+    }
+  },
+  "e7": {
+    "sizes": [
+      10,
+      30,
+      50
+    ],
+    "budget": 1000,
+    "routing_seed": 7
+  },
+  "best_model": "rf",
+  "best_r2": 0.856,
+  "elapsed_s": 297.3,
+  "forecast_configs": {
+    "rf": {
+      "n_estimators": 120,
+      "max_depth": 12,
+      "min_samples_leaf": 2
+    },
+    "ffbpn": {
+      "hidden_layer_sizes": [
+        32,
+        16
+      ],
+      "alpha": 0.001
+    }
+  },
+  "artifacts": [
+    "data/clean.csv",
+    "data/cost_matrix.npy",
+    "data/grid_meta.npz",
+    "data/predictions.csv",
+    "data/stations.csv",
+    "figures/fig1_architecture.pdf",
+    "figures/fig1_architecture.png",
+    "figures/fig2_clusters.pdf",
+    "figures/fig2_clusters.png",
+    "figures/fig3_forecast.pdf",
+    "figures/fig3_forecast.png",
+    "figures/fig4_convergence.pdf",
+    "figures/fig4_convergence.png",
+    "figures/fig5_sensitivity.pdf",
+    "figures/fig5_sensitivity.png",
+    "figures/fig6_scalability.pdf",
+    "figures/fig6_scalability.png",
+    "results/E1_cluster.csv",
+    "results/E1_k_selection.csv",
+    "results/E2_baseline.csv",
+    "results/E3_main.csv",
+    "results/E4_ablation.csv",
+    "results/E5_compare.csv",
+    "results/E5_traces.npz",
+    "results/E5_traces_x.npz",
+    "results/E6_sensitivity.csv",
+    "results/E6_sensitivity_rounds.csv",
+    "results/E7_scale.csv",
+    "results/R1_astar_stats.csv",
+    "results/R2_feat_importance.csv",
+    "results/e6_hourly/E6_sensitivity.csv",
+    "results/e6_hourly/E6_sensitivity_rounds.csv",
+    "tables/tab1_forecast.csv",
+    "tables/tab2_ablation.csv",
+    "tables/tab3_optimize.csv"
+  ]
+}
