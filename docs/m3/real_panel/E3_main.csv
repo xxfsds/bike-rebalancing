@@ -1,0 +1,7 @@
+model,seed,rmse,mae,r2,train_time,config
+rf,0,2.8405,1.8786,0.7853,84.97,"{'n_estimators': 120, 'max_depth': 12, 'min_samples_leaf': 2}"
+rf,1,2.8403,1.878,0.7854,33.67,"{'n_estimators': 120, 'max_depth': 12, 'min_samples_leaf': 2}"
+rf,2,2.8393,1.8779,0.7855,37.9,"{'n_estimators': 120, 'max_depth': 12, 'min_samples_leaf': 2}"
+ffbpn,0,2.88,1.9478,0.7721,672.26,"{'hidden_layer_sizes': (32, 16), 'alpha': 0.001}"
+ffbpn,1,2.8709,1.9381,0.7736,989.62,"{'hidden_layer_sizes': (32, 16), 'alpha': 0.001}"
+ffbpn,2,2.8033,1.8738,0.7882,465.91,"{'hidden_layer_sizes': (32, 16), 'alpha': 0.001}"

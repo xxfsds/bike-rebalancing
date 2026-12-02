@@ -1,0 +1,91 @@
+{
+  "experiment": "M3 forecast layer -- real UCI panel, full mode, fixed fold alignment",
+  "input": {
+    "source": "real_uci",
+    "raw_file": "data/raw/hour.csv",
+    "raw_sha256": "e03de4ee4ef4dc376ac6e04bf829673c6269e8eba5c60fa121640fa2f829504f",
+    "generator": null,
+    "n_stations": 40,
+    "seed": 0,
+    "note": "UCI hour.csv is city-level and hourly; the station dimension is a documented synthetic split (data_pipeline.load_uci_hour)."
+  },
+  "dataset": {
+    "rows": 695160,
+    "stations": 40,
+    "unique_timestamps": 17379,
+    "date_range": [
+      "2011-01-01 00:00:00",
+      "2012-12-31 23:00:00"
+    ]
+  },
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "cv_splits": 5,
+  "test_size": 0.2,
+  "predictions_rows": 139040,
+  "best_model": "ffbpn",
+  "best_r2": 0.7882,
+  "n_jobs": -1,
+  "n_jobs_note": "train_time is not comparable across machines unless n_jobs is stated",
+  "selected_configs": {
+    "rf": "{'n_estimators': 120, 'max_depth': 12, 'min_samples_leaf': 2}",
+    "ffbpn": "{'hidden_layer_sizes': (32, 16), 'alpha': 0.001}"
+  },
+  "config": {
+    "lags": [
+      1,
+      24
+    ],
+    "rf_grid": [
+      {
+        "n_estimators": 120,
+        "max_depth": null,
+        "min_samples_leaf": 1
+      },
+      {
+        "n_estimators": 120,
+        "max_depth": 12,
+        "min_samples_leaf": 2
+      },
+      {
+        "n_estimators": 200,
+        "max_depth": 20,
+        "min_samples_leaf": 1
+      }
+    ],
+    "mlp_grid": [
+      {
+        "hidden_layer_sizes": [
+          64,
+          32
+        ],
+        "alpha": 0.0001
+      },
+      {
+        "hidden_layer_sizes": [
+          32,
+          16
+        ],
+        "alpha": 0.001
+      }
+    ],
+    "n_visit": 25,
+    "fleet": 3,
+    "vehicle_capacity": 8,
+    "opt_budget": 3000,
+    "lambda_penalty": 2.0,
+    "k_served": 25
+  },
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "scikit_learn": "1.9.1",
+    "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel"
+  },
+  "note": "Paper numbers must be read from results/*.csv. train_time is not comparable across machines unless n_jobs is stated."
+}
