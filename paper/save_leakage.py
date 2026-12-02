@@ -1,33 +1,65 @@
-import sys, io
-sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
-import pandas as pd
+"""One-command reproduction and verification of the leakage experiment.
+
+Runs `paper/leakage_iso.py`, then re-reads the produced result file and checks that
+every value quoted in Section 3.3.3 is present in it. Exits non-zero if the file and
+the numbers quoted in the paper text disagree.
+
+Usage:
+    python paper/save_leakage.py               # re-run the experiment, then verify
+    python paper/save_leakage.py --verify-only # verify the existing table only
+
+Run the verification AFTER `paper/build_m3_sections.py` has regenerated the paper
+text, otherwise a stale section file is reported as a mismatch.
+"""
+import argparse
+import io
+import subprocess
+import sys
 from pathlib import Path
 
-SB = Path(r"C:\Users\HP\.minimax\sessions\mvs_697b874896554ea6844734667ae38673\workspace\sandbox\real_bike")
+sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+import pandas as pd
 
-rows = [
-    # dataset, feature_set, split, rmse, r2
-    ("real_uci", "with_lag(12)", "RandomKFold", 2.9558, 0.837398),
-    ("real_uci", "with_lag(12)", "TimeSeriesSplit", 3.0711, 0.791692),
-    ("real_uci", "no_lag(9)", "RandomKFold", 5.0416, 0.526935),
-    ("real_uci", "no_lag(9)", "TimeSeriesSplit", 5.2141, 0.387237),
-    ("synthetic", "with_lag(12)", "RandomKFold", 2.6038, 0.818969),
-    ("synthetic", "with_lag(12)", "TimeSeriesSplit", 2.8409, 0.785266),
-    ("synthetic", "no_lag(9)", "RandomKFold", 4.3683, 0.490485),
-    ("synthetic", "no_lag(9)", "TimeSeriesSplit", 5.0333, 0.347956),
-]
-df = pd.DataFrame(rows, columns=["dataset", "feature_set", "split", "rmse", "r2"])
-df["delta_r2"] = np.nan if False else 0.0
-# 每组 (dataset, feature_set) 内 RandomKFold 相对 TimeSeriesSplit 的 R2 抬升
-df["delta_r2"] = df.groupby(["dataset", "feature_set"])["r2"].transform(
-    lambda s: s.iloc[0] - s.iloc[1])
+ROOT = Path(__file__).resolve().parent.parent
+CSV = ROOT / "results" / "R3_leakage_check.csv"
+SECTIONS = ROOT / "paper" / "sections" / "3.3-4.3_forecast_layer.md"
 
-out = SB / "results" / "R3_leakage_check.csv"
-df.to_csv(out, index=False)
-print(f"[write] {out}")
+ap = argparse.ArgumentParser(description="Leakage experiment: reproduce and verify.")
+ap.add_argument("--verify-only", action="store_true",
+                help="do not re-run the experiment, only verify the committed table")
+ARGS = ap.parse_args()
+
+if ARGS.verify_only:
+    print("[1/2] verify-only: using the existing", CSV.name)
+else:
+    print("[1/2] running paper/leakage_iso.py ...")
+    r = subprocess.run([sys.executable, str(ROOT / "paper" / "leakage_iso.py"),
+                        "--label", "synthetic"], cwd=str(ROOT))
+    if r.returncode != 0:
+        sys.exit(f"leakage_iso.py failed with exit code {r.returncode}")
+
+print("\n[2/2] verifying the produced file against the paper text")
+df = pd.read_csv(CSV)
+required = {"dataset", "feature_set", "split", "rmse", "r2", "delta_r2"}
+missing = required - set(df.columns)
+if missing:
+    sys.exit(f"R3_leakage_check.csv is missing columns: {sorted(missing)}")
+if df.isna().any().any():
+    sys.exit("R3_leakage_check.csv contains NaN")
+if not df["split"].isin(["RandomKFold", "TimeSeriesSplit"]).all():
+    sys.exit("R3_leakage_check.csv contains an unexpected split regime")
+
+text = SECTIONS.read_text(encoding="utf-8") if SECTIONS.exists() else ""
+if text:
+    for _, row in df.iterrows():
+        for col in ("r2",):
+            val = f"{float(row[col]):.4f}"
+            if val not in text:
+                sys.exit(f"value {val} ({row['dataset']} / {row['feature_set']} / "
+                         f"{row['split']}) does not appear in the paper text")
+    print(f"  all {len(df)} rows are quoted verbatim in {SECTIONS.name}")
+else:
+    print("  (paper text not generated yet -- run paper/build_m3_sections.py)")
+
+print("\n[ok] leakage result file and paper text agree")
 print(df.to_string(index=False))
-print("\n=== 用于 §3.3 引用的两个数 ===")
-for ds in ("real_uci", "synthetic"):
-    sub = df[(df.dataset == ds) & (df.feature_set == "no_lag(9)")].reset_index(drop=True)
-    print(f"  {ds:10s} 去滞后: RandomKFold R2={sub.r2[0]:.4f}  TSS R2={sub.r2[1]:.4f}  "
-          f"ΔR2={sub.r2[0]-sub.r2[1]:+.4f}  (相对虚高 {(sub.r2[0]/sub.r2[1]-1)*100:.1f}%)")

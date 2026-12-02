@@ -1,13 +1,20 @@
 {
-  "experiment": "M3 forecast layer — real UCI Bike Sharing panel",
+  "experiment": "M3 forecast layer -- synthetic panel, full mode, current data_pipeline",
+  "input": {
+    "source": "synthetic",
+    "generator": "data_pipeline.synthesize",
+    "n_stations": 40,
+    "days": 60,
+    "start_date": "2026-09-01",
+    "seed": 0
+  },
   "dataset": {
-    "source": "UCI Bike Sharing (hour.csv), stationised to 40 stations",
-    "rows": 695160,
+    "rows": 57600,
     "stations": 40,
-    "unique_timestamps": 17379,
+    "unique_timestamps": 1440,
     "date_range": [
-      "2011-01-01 00:00:00",
-      "2012-12-31 23:00:00"
+      "2026-09-01 00:00:00",
+      "2026-10-30 23:00:00"
     ]
   },
   "seeds": [
@@ -17,24 +24,70 @@
   ],
   "cv_splits": 5,
   "test_size": 0.2,
-  "predictions_rows": 139040,
+  "predictions_rows": 11520,
   "best_model": "rf",
-  "best_r2": 0.7853,
+  "best_r2": 0.8558,
   "n_jobs": -1,
   "n_jobs_note": "measured with BR_N_JOBS=-1; the committed default stays 1 because sandboxed environments cannot create process pipes",
-  "environment": {
-    "python": "3.11.9",
-    "platform": "Windows-10-10.0.26300-SP0",
-    "numpy": "1.26.4",
-    "pandas": "2.2.3",
-    "scipy": "1.17.1",
-    "scikit_learn": "1.9.1",
-    "matplotlib": "3.10.8",
-    "cpu": "Intel(R) Core(TM) i9-14900HX (24C/32T)"
-  },
+  "select_margin": 0.005,
   "selected_configs": {
     "rf": "{'n_estimators': 120, 'max_depth': 12, 'min_samples_leaf': 2}",
     "ffbpn": "{'hidden_layer_sizes': (32, 16), 'alpha': 0.001}"
   },
-  "note": "论文数字只能从 results/*.csv 取；train_time 跨机器不可比，引用时须注明 n_jobs。"
+  "config": {
+    "lags": [
+      1,
+      24
+    ],
+    "cv_splits": 5,
+    "test_size": 0.2,
+    "rf_grid": [
+      {
+        "n_estimators": 120,
+        "max_depth": null,
+        "min_samples_leaf": 1
+      },
+      {
+        "n_estimators": 120,
+        "max_depth": 12,
+        "min_samples_leaf": 2
+      },
+      {
+        "n_estimators": 200,
+        "max_depth": 20,
+        "min_samples_leaf": 1
+      }
+    ],
+    "mlp_grid": [
+      {
+        "hidden_layer_sizes": [
+          64,
+          32
+        ],
+        "alpha": 0.0001
+      },
+      {
+        "hidden_layer_sizes": [
+          32,
+          16
+        ],
+        "alpha": 0.001
+      }
+    ],
+    "n_visit": 25,
+    "fleet": 3,
+    "vehicle_capacity": 8,
+    "opt_budget": 3000,
+    "lambda_penalty": 2.0,
+    "k_served": 25
+  },
+  "environment": {
+    "python": "3.11.9",
+    "platform": "Windows-10-10.0.26300-SP0",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3",
+    "scikit_learn": "1.9.1",
+    "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel"
+  },
+  "note": "Paper numbers must be read from results/*.csv. train_time is not comparable across machines unless n_jobs is stated."
 }

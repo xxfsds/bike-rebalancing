@@ -122,9 +122,24 @@ def main():
         "n_jobs": C.N_JOBS,
         "note": "N_JOBS=1 时 train_time 偏慢；本机可改 config.N_JOBS=-1",
     })
-    (C.RES_DIR / "run_manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"\n[manifest] {C.RES_DIR / 'run_manifest.json'}")
+    # Merge into the existing manifest instead of replacing it. run_manifest.json
+    # may already hold the forecast-layer manifest written by run_m3_synthetic.py,
+    # and paper/build_m3_sections.py reads those keys (input.source, dataset,
+    # selected_configs, ...). Overwriting the file would silently break the
+    # paper generator and destroy the provenance record of the last measurement.
+    manifest_path = C.RES_DIR / "run_manifest.json"
+    existing = {}
+    if manifest_path.exists():
+        try:
+            existing = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError):
+            existing = {}
+    if not isinstance(existing, dict):
+        existing = {}
+    existing.update(manifest)
+    manifest_path.write_text(
+        json.dumps(existing, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\n[manifest] {manifest_path}")
 
 
 if __name__ == "__main__":
