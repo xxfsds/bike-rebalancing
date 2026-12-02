@@ -163,7 +163,7 @@ optimize.run_e5 / run_e6 / run_e7
 
 ## 9. E6 预测误差与调度成本
 
-两批使用冻结代码 `29398f93dbe20e0b1e18cf8dd0e4b1d74d606561`。合成面板是论文主实验，UCI 面板用于补充验证。Fig.5 显示 `delta_pct`，即每轮相对 0% 原始 RF 预测的调度成本变化百分比。逐小时误差独立注入，站点持续误差在同一站点的各小时共享。表中为 20 轮的均值 ±1 SD，SD 衡量轮次间波动。完美信息 GA 对照保留在 E6 汇总里。
+两批使用冻结代码 `29398f93dbe20e0b1e18cf8dd0e4b1d74d606561`。合成面板是论文主实验，UCI 面板用于补充验证。Fig.5 显示 `delta_pct`，即每轮相对 0% 原始 RF 预测的调度成本变化百分比。逐小时误差独立注入，站点持续误差在同一站点的各小时共享。表中为 20 轮的均值 ±1 总体标准差（`ddof=0`），单位为百分比。完美信息 GA 对照保留在 E6 汇总里。
 
 | 批次 | 模式 | 0% 噪声 | 5% 噪声 | 10% 噪声 | 20% 噪声 |
 |---|---|---:|---:|---:|---:|
@@ -172,10 +172,15 @@ optimize.run_e5 / run_e6 / run_e7
 | UCI 补充 | `hourly` | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.00 ± 0.00 |
 | UCI 补充 | `station` | 0.00 ± 0.00 | -0.11 ± 1.49 | -0.68 ± 1.28 | -2.37 ± 2.54 |
 
-预先指定每个面板为一个比较族，对两种模式的三个非零档分别进行双侧配对 t 检验，并在各面板内用 Holm 方法校正六项比较（α = 0.05）。结果针对固定预测模型、调度实例和 20 轮随机扰动，依赖逐轮随机化及配对差均值的近似正态性。恒定配对差无法计算 t 统计量，校正时以 p = 1 占位。
+预先指定每个面板为一个比较族，对两种模式的三个非零档分别进行双侧配对 t 检验。检验使用样本标准差（`ddof=1`），在各面板内用 Holm 方法校正六项比较（α = 0.05）。结果针对固定预测模型、调度实例和 20 轮随机扰动，依赖逐轮随机化及配对差均值的近似正态性。恒定配对差的原始及校正 p 值留空，校正输入用 p = 1 占位，仍计入六项。
 
 - 合成主实验中，逐小时 10% 档（校正 p = 0.0405）及站点 10%、20% 档（0.00107、0.0000652）达到阈值。逐小时 5%、20% 档和站点 5% 档未达到阈值。
 - UCI 补充批次中，逐小时模式的所有配对差为零，未执行 t 检验。站点 20% 档平均成本降低 2.37%（校正 p = 0.00406），站点 5%、10% 档未达到阈值。该结果限于当前合成站点化的 UCI 验证实例。
 
-本次 Windows 输出根目录为 `outputs/m5-unified-2026-12-02/`（位于仓库外）。主实验文件在 `synthetic/batch/`，补充验证在 `uci/batch/`。各批次的站点模式汇总与明细在 `results/`，逐小时模式的对应两份文件在 `results/e6_hourly/`。对应 Fig.5 位于各自的 `figures/`，校正 p 值和验收记录见各批次旁的 `acceptance.json`。
+| 归档 | Fig.5 | E6 统计复核 | 验收 |
+|---|---|---|---|
+| [合成主实验](experiments/m5-unified-2026-12-02/synthetic/) | [PDF](experiments/m5-unified-2026-12-02/synthetic/figures/fig5_sensitivity.pdf) | [统计检验 CSV](experiments/m5-unified-2026-12-02/synthetic/results/E6_statistical_tests.csv) | [验收报告](experiments/m5-unified-2026-12-02/synthetic/acceptance.json) |
+| [UCI 补充验证](experiments/m5-unified-2026-12-02/uci/) | [PDF](experiments/m5-unified-2026-12-02/uci/figures/fig5_sensitivity.pdf) | [统计检验 CSV](experiments/m5-unified-2026-12-02/uci/results/E6_statistical_tests.csv) | [验收报告](experiments/m5-unified-2026-12-02/uci/acceptance.json) |
+
+每个批次目录同时包含原始 Manifest、逐轮记录和图表。[复现说明](experiments/m5-unified-2026-12-02/REPRODUCING.md) · [SHA-256 校验清单](experiments/m5-unified-2026-12-02/SHA256SUMS)
 

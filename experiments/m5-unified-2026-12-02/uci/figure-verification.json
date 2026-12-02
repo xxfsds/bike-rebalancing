@@ -1,0 +1,12 @@
+{
+  "pixel_identical_from_same_batch": [
+    "fig1_architecture",
+    "fig2_clusters",
+    "fig3_forecast",
+    "fig4_convergence",
+    "fig5_sensitivity",
+    "fig6_scalability"
+  ],
+  "fig4": "actual evaluation indices from NPZ",
+  "fig5": "both delta_pct series and ±1 SD from same-batch CSV"
+}

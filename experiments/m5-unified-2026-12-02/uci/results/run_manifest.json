@@ -1,0 +1,236 @@
+{
+  "status": "complete",
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "days": null,
+  "budget": 3000,
+  "fast": false,
+  "skip_e7": false,
+  "input": {
+    "source": "real_uci",
+    "raw_file": "hour.csv",
+    "raw_sha256": "e03de4ee4ef4dc376ac6e04bf829673c6269e8eba5c60fa121640fa2f829504f",
+    "line_endings": "CRLF",
+    "n_stations": 40,
+    "seed": 0,
+    "note": "Citywide hourly UCI counts; station demand is a synthetic split."
+  },
+  "environment": {
+    "git_head": "29398f93dbe20e0b1e18cf8dd0e4b1d74d606561",
+    "source_sha256": {
+      "config.py": "431eddda2ccb595e1f4c4652afa7f83b62748931ce0f2bd46c7fbf117337282f",
+      "data_pipeline.py": "a2e8e47acbd3f1b043cc05d52ba7950702337d418aa397a059ab4ccbb9c28370",
+      "forecast.py": "89cd10170bb08f2d1906f91842f05c367d451919ac8408d9fac6165470601047",
+      "optimize.py": "8697c259a1b6347a37b5f2b8c10bef373c404bc08f3ed5f20419f5c6d7fe738f",
+      "plot_E1.py": "b52d703fea2de3490cbb2d6e2635904093ce69289d01b53d1dd6d6ac4924916b",
+      "probe_fold_alignment.py": "7cfae72fec96752ab482587a6ad714b31c9a65c6ffc900f080378b6af733913d",
+      "probe_leak_effect.py": "28534e8c226af9cbe9e0787bccf35741174a2253894ca7cfcfa57d605dd4884c",
+      "report.py": "717e4a93252593836fb512db74cbac5a74bc2aef3b1c623b2135fe82d81175e8",
+      "routing.py": "eff0d5f3d9510c746c9c8b0dc1387452562d196d106e8fca8cbb9fd81792be38",
+      "run_all.py": "2f01a8e27200214180e59ef2bf7bd981489d0077a6c6fdaa97ccddfa780879f7",
+      "run_m3_synthetic.py": "3efcfdf042823d2c5f89d0cba7713ee3d5259a799a4e00e1d4af6995c618b5b8",
+      "run_real_uci.py": "5c1a336fcc1efbd964d54eb2ed636cbd859e1aba4d16bd04f43d182e1d7aa465",
+      "requirements.txt": "0adbed7585f596c49b4b39432e24d044f1f73792dd842c587feadd3f44791f89"
+    },
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26100-SP0",
+    "cpu": "AMD64 Family 26 Model 68 Stepping 0, AuthenticAMD",
+    "packages": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.1",
+      "scipy": "1.18.1",
+      "scikit-learn": "1.9.1",
+      "matplotlib": "3.11.2"
+    },
+    "numpy": "2.5.5",
+    "pandas": "3.1.1",
+    "scikit_learn": "1.9.1"
+  },
+  "n_jobs": 1,
+  "cv_splits": 5,
+  "test_fraction": 0.2,
+  "test_size": 0.2,
+  "select_margin": 0.005,
+  "config": {
+    "lags": [
+      1,
+      24
+    ],
+    "cv_splits": 5,
+    "test_size": 0.2,
+    "rf_grid": [
+      {
+        "n_estimators": 120,
+        "max_depth": null,
+        "min_samples_leaf": 1
+      },
+      {
+        "n_estimators": 120,
+        "max_depth": 12,
+        "min_samples_leaf": 2
+      },
+      {
+        "n_estimators": 200,
+        "max_depth": 20,
+        "min_samples_leaf": 1
+      }
+    ],
+    "mlp_grid": [
+      {
+        "hidden_layer_sizes": [
+          64,
+          32
+        ],
+        "alpha": 0.0001
+      },
+      {
+        "hidden_layer_sizes": [
+          32,
+          16
+        ],
+        "alpha": 0.001
+      }
+    ],
+    "n_visit": 25,
+    "fleet": 3,
+    "vehicle_capacity": 8,
+    "opt_budget": 3000,
+    "lambda_penalty": 2.0,
+    "k_served": 25
+  },
+  "stage_seeds": {
+    "e1": 0,
+    "e2": [
+      0,
+      1,
+      2
+    ],
+    "e3_eval": [
+      0,
+      1,
+      2
+    ],
+    "e3_config": 0,
+    "e4": 0,
+    "r2": 0,
+    "predict_all": 0,
+    "routing": 7,
+    "e5_context": 0,
+    "e5": [
+      0,
+      1,
+      2
+    ],
+    "e6": 0,
+    "e7": 0
+  },
+  "dispatch": {
+    "n_visit": 25,
+    "fleet": 3,
+    "vehicle_capacity": 8,
+    "quota": 25,
+    "unmet_penalty": 2.0
+  },
+  "e5_runs_per_seed": 5,
+  "e6": {
+    "levels": [
+      0.0,
+      0.05,
+      0.1,
+      0.2
+    ],
+    "rounds": 20,
+    "seed": 0,
+    "budget": 3000,
+    "modes": {
+      "hourly": "results/e6_hourly/E6_sensitivity.csv",
+      "station": "results/E6_sensitivity.csv"
+    },
+    "round_details": {
+      "hourly": "results/e6_hourly/E6_sensitivity_rounds.csv",
+      "station": "results/E6_sensitivity_rounds.csv"
+    }
+  },
+  "e7": {
+    "sizes": [
+      10,
+      30,
+      50
+    ],
+    "budget": 1000,
+    "routing_seed": 7,
+    "input": "independent_synthetic_instances"
+  },
+  "stations": 40,
+  "dataset": {
+    "rows": 695160,
+    "stations": 40,
+    "unique_timestamps": 17379,
+    "date_range": [
+      "2011-01-01 00:00:00",
+      "2012-12-31 23:00:00"
+    ]
+  },
+  "predictions_rows": 139040,
+  "best_model": "rf",
+  "best_r2": 0.7854,
+  "elapsed_s": 2956.6,
+  "forecast_configs": {
+    "rf": {
+      "n_estimators": 120,
+      "max_depth": 12,
+      "min_samples_leaf": 2
+    },
+    "ffbpn": {
+      "hidden_layer_sizes": [
+        32,
+        16
+      ],
+      "alpha": 0.001
+    }
+  },
+  "selected_configs": {
+    "rf": "{'n_estimators': 120, 'max_depth': 12, 'min_samples_leaf': 2}",
+    "ffbpn": "{'hidden_layer_sizes': (32, 16), 'alpha': 0.001}"
+  },
+  "artifacts": [
+    "data/clean.csv",
+    "data/cost_matrix.npy",
+    "data/grid_meta.npz",
+    "data/predictions.csv",
+    "data/stations.csv",
+    "figures/fig1_architecture.pdf",
+    "figures/fig1_architecture.png",
+    "figures/fig2_clusters.pdf",
+    "figures/fig2_clusters.png",
+    "figures/fig3_forecast.pdf",
+    "figures/fig3_forecast.png",
+    "figures/fig4_convergence.pdf",
+    "figures/fig4_convergence.png",
+    "figures/fig5_sensitivity.pdf",
+    "figures/fig5_sensitivity.png",
+    "figures/fig6_scalability.pdf",
+    "figures/fig6_scalability.png",
+    "results/E1_cluster.csv",
+    "results/E1_k_selection.csv",
+    "results/E2_baseline.csv",
+    "results/E3_main.csv",
+    "results/E4_ablation.csv",
+    "results/E5_compare.csv",
+    "results/E5_traces.npz",
+    "results/E5_traces_x.npz",
+    "results/E6_sensitivity.csv",
+    "results/E6_sensitivity_rounds.csv",
+    "results/E7_scale.csv",
+    "results/R1_astar_stats.csv",
+    "results/R2_feat_importance.csv",
+    "results/e6_hourly/E6_sensitivity.csv",
+    "results/e6_hourly/E6_sensitivity_rounds.csv",
+    "tables/tab1_forecast.csv",
+    "tables/tab2_ablation.csv",
+    "tables/tab3_optimize.csv"
+  ]
+}
