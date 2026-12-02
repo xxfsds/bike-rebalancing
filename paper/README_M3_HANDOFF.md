@@ -209,6 +209,13 @@ BR_N_JOBS=-1 python run_all.py
   an error bar of `delta_std / sqrt(rounds)`, which is what Section 5.5 describes.
   `results/E5_traces_x.npz` holds the true evaluation count of every convergence point
   and is the natural x-axis for Figure 4; `report.py` currently ignores it.
+
+  Note also that the optimisation layer's result files (`results/E5_compare.csv`,
+  `results/E5_traces.npz`, `results/E6_sensitivity.csv`, `results/E7_scale.csv`,
+  `results/R1_astar_stats.csv`) are **inherited unchanged from `main`** in this branch.
+  They were produced in `--fast` mode (one seed, two folds) and before the fold fix, so
+  they are *not* consistent with the results in this branch and must be regenerated
+  rather than carried over.
 - **M1**: the repository-level rule that every paper number must be traceable to
   `results/*.csv` is implemented for the forecast layer: `paper/build_m3_sections.py`
   generates the section text from the result files, and `paper/save_leakage.py` fails
