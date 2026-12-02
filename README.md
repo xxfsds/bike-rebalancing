@@ -56,7 +56,7 @@ bike_rebalancing/
 ├── routing.py         L2-a：带障碍网格 + A* + 站点代价矩阵
 ├── optimize.py        L2-b：Ctx / evaluate（唯一目标函数）/ greedy / ga / sa / tabu / E5 / E6 / E7
 ├── report.py          L3：Fig.1–Fig.6、Tab.1–Tab.4
-├── run_all.py         一键复现入口（--seed / --stations / --days / --budget / --fast）
+├── run_all.py         一键复现入口（--seed / --stations / --days / --budget / --fast / --reuse-clean）
 ├── data/raw/          放真实数据（hour.csv）
 ├── data/              中间产物：clean.csv / stations.csv / predictions.csv / cost_matrix.npy
 ├── results/           实验原始数字
@@ -71,12 +71,18 @@ bike_rebalancing/
 默认用**合成数据**，所以第一天就能跑通全链路。拿到真实数据后：
 
 1. 把 UCI Bike Sharing 的 `hour.csv` 放进 `data/raw/`；
-2. 在 `run_all.py` 里把 L0 那一行改成：
+2. 用 `--reuse-clean` 跑：
 
-```python
-df, stations, ks = DP.run(n_stations=args.stations, days=args.days,
-                           seed=0, raw_path=C.RAW_DIR / "hour.csv")
+```bash
+python run_all.py --reuse-clean
 ```
+
+`--reuse-clean` 复用已有的 `data/clean.csv`，只重建站点表和 E1 聚类，
+**不会**调用 `data_pipeline.save_outputs()`，因此不会用合成数据覆盖真实数据。
+
+⚠️ 不要再去改 `run_all.py` 的源码把 `DP.run(...)` 换成带 `raw_path` 的版本：
+那样每次重跑都会无条件重写 `data/clean.csv`，把正在用的数据集悄悄冲掉，
+是复现性隐患而不是便利。
 
 ⚠️ **必须在论文里如实交代**：UCI Hour 数据集是**全市聚合**的逐小时计数，没有站点维度。
 `load_uci_hour()` 按各站点权重做多项式摊分（"合成站点化"），只用于验证系统链路。
