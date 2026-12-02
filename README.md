@@ -19,14 +19,14 @@
 ## 1. 快速开始
 
 ```bash
-cd bike_rebalancing
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 
-python run_all.py            # 完整实验，约 5–10 分钟
-python run_all.py --fast     # 冒烟测试：1 个种子、2 折、小预算，约 30 秒
+python run_all.py --output-dir ../runs/synthetic  # 论文主实验
+python run_real_uci.py --output-dir ../runs/uci    # UCI 补充验证
+python run_all.py --fast --output-dir ../runs/smoke
 ```
 
-跑完你会得到：
+每次运行使用一个新目录或空目录。两种面板各自保存中间数据、实验结果、图表和 `results/run_manifest.json`。
 
 ```
 figures/fig1_architecture.pdf|png   系统架构图（M1 可直接改）
@@ -56,7 +56,8 @@ bike_rebalancing/
 ├── routing.py         L2-a：带障碍网格 + A* + 站点代价矩阵
 ├── optimize.py        L2-b：Ctx / evaluate（唯一目标函数）/ greedy / ga / sa / tabu / E5 / E6 / E7
 ├── report.py          L3：Fig.1–Fig.6、Tab.1–Tab.4
-├── run_all.py         一键复现入口（--seed / --stations / --days / --budget / --fast / --reuse-clean）
+├── run_all.py         实验入口（默认合成面板，支持 --raw-path、--reuse-clean、--output-dir）
+├── run_real_uci.py    UCI 补充验证入口，复用 run_all.py 的实验流程
 ├── data/raw/          放真实数据（hour.csv）
 ├── data/              中间产物：clean.csv / stations.csv / predictions.csv / cost_matrix.npy
 ├── results/           实验原始数字
@@ -66,28 +67,18 @@ bike_rebalancing/
 
 ---
 
-## 3. 换成真实数据（4.1 节要写清）
+## 3. 主实验与 UCI 补充验证
 
-默认用**合成数据**，所以第一天就能跑通全链路。拿到真实数据后：
-
-1. 把 UCI Bike Sharing 的 `hour.csv` 放进 `data/raw/`；
-2. 用 `--reuse-clean` 跑：
+论文主实验使用默认合成面板。补充实验读取仓库中的 `data/raw/hour.csv`，也可以显式指定 UCI 输入路径。
 
 ```bash
-python run_all.py --reuse-clean
+python run_all.py --raw-path data/raw/hour.csv --output-dir ../runs/uci
+python run_all.py --reuse-clean ../runs/synthetic/data/clean.csv --output-dir ../runs/reused
 ```
 
-`--reuse-clean` 复用已有的 `data/clean.csv`，只重建站点表和 E1 聚类，
-**不会**调用 `data_pipeline.save_outputs()`，因此不会用合成数据覆盖真实数据。
+`--reuse-clean` 只读复用已有面板，省略路径时读取仓库的 `data/clean.csv`。新输出目录保存该文件的副本，以及重新生成的站点表、E1 和下游产物。
 
-⚠️ 不要再去改 `run_all.py` 的源码把 `DP.run(...)` 换成带 `raw_path` 的版本：
-那样每次重跑都会无条件重写 `data/clean.csv`，把正在用的数据集悄悄冲掉，
-是复现性隐患而不是便利。
-
-⚠️ **必须在论文里如实交代**：UCI Hour 数据集是**全市聚合**的逐小时计数，没有站点维度。
-`load_uci_hour()` 按各站点权重做多项式摊分（"合成站点化"），只用于验证系统链路。
-若组内能拿到城市级站点数据（Citi Bike / 本地共享单车开放数据），应替换该函数，
-并在 4.1 节写明数据来源、时间范围、站点数。
+UCI 原始数据是城市级真实逐小时计数。`load_uci_hour()` 将计数按多项式分摊到 40 个合成站点，站点需求用于补充验证。两个批次的 E7 均独立生成 10、30、50 站的合成规模实例，Fig.6 和 Manifest 均标明这一点。
 
 ---
 
@@ -156,44 +147,40 @@ optimize.run_e5 / run_e6 / run_e7
 ## 7. 已知限制（写进 Limitations，别装作没有）
 
 - 调度模型是**简化 VRP**：车辆按排列顺序连续访问，不做多趟往返、不含时间窗的实际时间推演。
-- 合成数据的 R² 天然偏高，**换成真实数据后指标会下降**，这是正常的。
-- `N_JOBS = 1`：某些受限环境禁止子进程管道；本机可改 `config.N_JOBS = -1` 提速，
-  但论文写 `train_time` 时必须注明并行设置，否则不同机器不可比。
+- 本次两批均使用 `BR_N_JOBS=1`。报告 `train_time` 时应注明并行设置。
 - Lasso 在高相关特征下解不稳定，仅作基线。
 
 ## 8. 常见坑
 
 | 现象 | 原因 | 处理 |
 |---|---|---|
-| `PermissionError: [WinError 5]` 建进程池 | 沙箱/安全软件禁止命名管道 | `config.N_JOBS = 1` |
+| `PermissionError: [WinError 5]` 建进程池 | 沙箱/安全软件禁止命名管道 | 运行前设置 `BR_N_JOBS=1` |
 | 中文图例变方框 | 缺中文字体 | 图内**一律用英文**（已经是这么做的） |
 | `matplotlib` 首次运行慢 | 建字体缓存 | 正常，第二次即快 |
 | `run_all.py --fast` 与完整结果不一致 | fast 改了种子数/折数/预算 | 论文数字**只能**用不带 `--fast` 的结果 |
 
 ---
 
-## 9. E6 的现状与正确读法（重要，别照着想象写）
+## 9. E6 预测误差与调度成本
 
-**当前跑出来的结果**：相对「完美预测」的成本惩罚在 `-2.7% ~ -0.4%` 之间波动，标准差约 ±5%，
-**没有呈现"噪声越大越差"的趋势**（见 `figures/fig5_sensitivity.png`）。
+两批使用冻结代码 `29398f93dbe20e0b1e18cf8dd0e4b1d74d606561`。合成面板是论文主实验，UCI 面板用于补充验证。Fig.5 显示 `delta_pct`，即每轮相对 0% 原始 RF 预测的调度成本变化百分比。逐小时误差独立注入，站点持续误差在同一站点的各小时共享。表中为 20 轮的均值 ±1 总体标准差（`ddof=0`），单位为百分比。完美信息 GA 对照保留在 E6 汇总里。
 
-**原因有三条，都是模型层面的，不是代码 bug**：
+| 批次 | 模式 | 0% 噪声 | 5% 噪声 | 10% 噪声 | 20% 噪声 |
+|---|---|---:|---:|---:|---:|
+| 合成主实验 | `hourly` | 0.00 ± 0.00 | +0.79 ± 2.58 | +1.87 ± 2.86 | +2.35 ± 5.23 |
+| 合成主实验 | `station` | 0.00 ± 0.00 | +3.22 ± 5.37 | +7.28 ± 6.95 | +16.02 ± 11.81 |
+| UCI 补充 | `hourly` | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.00 ± 0.00 | 0.00 ± 0.00 |
+| UCI 补充 | `station` | 0.00 ± 0.00 | -0.11 ± 1.49 | -0.68 ± 1.28 | -2.37 ± 2.54 |
 
-1. 目标函数被**行驶成本主导**（总成本 ~110，其中未满足需求项只占 ~20）；
-2. 站点缺口是取整后的个位数，**±30% 的噪声被取整吸收**掉了；
-3. GA 自身的随机性（种子间标准差 ±5%）**大于**要测的信号。
+预先指定每个面板为一个比较族，对两种模式的三个非零档分别进行双侧配对 t 检验。检验使用样本标准差（`ddof=1`），在各面板内用 Holm 方法校正六项比较（α = 0.05）。结果针对固定预测模型、调度实例和 20 轮随机扰动，依赖逐轮随机化及配对差均值的近似正态性。恒定配对差的原始及校正 p 值留空，校正输入用 p = 1 占位，仍计入六项。
 
-**三种处理方式，按推荐顺序**：
+- 合成主实验中，逐小时 10% 档（校正 p = 0.0405）及站点 10%、20% 档（0.00107、0.0000652）达到阈值。逐小时 5%、20% 档和站点 5% 档未达到阈值。
+- UCI 补充批次中，逐小时模式的所有配对差为零，未执行 t 检验。站点 20% 档平均成本降低 2.37%（校正 p = 0.00406），站点 5%、10% 档未达到阈值。该结果限于当前合成站点化的 UCI 验证实例。
 
-1. **如实报告 + 归因（推荐，约 1 小时）**。在第 5.5 节写：在本简化模型下，±30% 的预测误差
-   对调度成本没有显著的系统性影响；成本主项是行驶距离，未满足需求项被整数取整吸收。
-   因此瓶颈在**车队容量与出车配额**，而不在预测精度的边际改进。**负结果只要解释得清就是好结果**，
-   比硬编一条上升曲线安全得多。
-2. **加大瓶颈约束（2–3 小时）**：把 `config.K_SERVED` 从 25 调到 12、`N_VISIT` 提到 35，
-   让"服务哪些站点"成为真正的瓶颈——预测错就会选错站点。**必须重跑全部实验**。
-3. **改成多期滚动调度（半天以上）**：连续 7 天滚动，误差会累积，耦合效应才明显。
+| 归档 | Fig.5 | E6 统计复核 | 验收 |
+|---|---|---|---|
+| [合成主实验](experiments/m5-unified-2026-12-02/synthetic/) | [PDF](experiments/m5-unified-2026-12-02/synthetic/figures/fig5_sensitivity.pdf) | [统计检验 CSV](experiments/m5-unified-2026-12-02/synthetic/results/E6_statistical_tests.csv) | [验收报告](experiments/m5-unified-2026-12-02/synthetic/acceptance.json) |
+| [UCI 补充验证](experiments/m5-unified-2026-12-02/uci/) | [PDF](experiments/m5-unified-2026-12-02/uci/figures/fig5_sensitivity.pdf) | [统计检验 CSV](experiments/m5-unified-2026-12-02/uci/results/E6_statistical_tests.csv) | [验收报告](experiments/m5-unified-2026-12-02/uci/acceptance.json) |
 
-> 另外：合成数据上 E1 的最优簇数稳定在 `k*=2`（站点之间主要差别在规模，而规模已被归一化掉）。
-> 换成真实站点数据后通常会出现 3–4 个簇。写论文时说明这是**合成数据的性质**即可，
-> 方法本身（肘部法 + 轮廓系数）是正确的。
+每个批次目录同时包含原始 Manifest、逐轮记录和图表。[复现说明](experiments/m5-unified-2026-12-02/REPRODUCING.md) · [SHA-256 校验清单](experiments/m5-unified-2026-12-02/SHA256SUMS)
 
