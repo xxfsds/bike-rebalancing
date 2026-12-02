@@ -202,6 +202,28 @@ BR_N_JOBS=-1 python run_all.py
   across machines, so E5 and E6 become reproducible once this branch is merged. If you
   re-run the optimisation layer on this branch's predictions, re-run the forecast layer
   too: the previous prediction file was produced with misaligned folds.
+
+  **The sign of the E6 coupling depends on the station table, and the two tables give
+  opposite signs.** Measured with `optimize.run_e6` unchanged, `budget=3000`,
+  `rounds=20`, `noise_mode="station"`, and only `stations.csv` swapped:
+
+  | `stations.csv` | `base_demand` mean | 0% | 5% | 10% | 20% |
+  |---|---|---|---|---|---|
+  | synthetic (this branch) | 8.961 | 0.00 | +0.56 | +3.47 | **+12.68** |
+  | rebuilt from UCI `hour.csv` | 4.738 | 0.00 | -0.11 | -0.68 | **-2.37** |
+
+  (`delta_pct`, the paired within-round cost difference against the 0% level.) The
+  monotone rise under the synthetic station table is what Section 5.5 needs; the
+  monotone, non-significant fall under the real station table is what the current
+  README section 9 describes. The mechanism is visible in the E5 logs: on the real
+  instance every algorithm ends with the same `unmet` count, so the penalty term
+  `LAMBDA_PENALTY * unmet` is a constant and only the travel term is optimisable --
+  a prediction error then has almost no channel to propagate through. With the
+  synthetic station table the stations are large enough for a loading error to
+  change how many trips are actually served.
+
+  Whichever table is adopted, section 9 of the README and section 5.5 of the paper
+  have to be rewritten to match the numbers that were actually produced.
 - **M5**: `report.fig_sensitivity` currently selects `regret_pct` when that column is
   present, otherwise `cost_increase_pct`. The current `optimize.run_e6` writes the
   primary metric as `delta_pct` (the paired, within-round difference against the 0%
