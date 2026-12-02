@@ -5,6 +5,7 @@ from a committed result file, so the paper and the repository cannot drift apart
 
 Run from the repository root:  python paper/build_m3_sections.py
 """
+import ast
 import io
 import json
 import sys
@@ -117,6 +118,32 @@ def g_txt(g):
 
 def g_pct(g):
     return f"{g[1]:.1f}%" if g else "n/a"
+
+
+def cfg_kwargs(name, default="n/a"):
+    """Render a selected configuration as constructor keyword arguments.
+
+    The manifest stores the configuration as the string repr of a dict, e.g.
+    "{'hidden_layer_sizes': (32, 16), 'alpha': 0.001}". Interpolating that
+    directly into `MLPRegressor(hidden_layer_sizes=...)` would duplicate the
+    key, so the dict is parsed and re-rendered.
+    """
+    raw = mf.get("selected_configs", {}).get(name)
+    if not raw:
+        return default
+    try:
+        d = ast.literal_eval(raw)
+    except (ValueError, SyntaxError):
+        return str(raw)
+    if not isinstance(d, dict):
+        return str(raw)
+    parts = []
+    for k, v in d.items():
+        if isinstance(v, tuple):
+            parts.append(f"{k}=({', '.join(repr(x) for x in v)})")
+        else:
+            parts.append(f"{k}={v!r}")
+    return ", ".join(parts)
 
 
 leak_rows = ""
@@ -369,10 +396,10 @@ the correlated calendar and lag variables.
 The ensemble model is a random forest; {len(cfg['rf_grid'])} configurations were
 searched over the number of estimators, tree depth and minimum leaf size, and the
 configuration fixed by Section 3.3.4 is used for every seed. The selected configuration
-is `{mf['selected_configs'].get('rf', 'n/a')}`.
+is `RandomForestRegressor({cfg_kwargs('rf')})`.
 
 The feed-forward backpropagation network of the course material is realised with
-`MLPRegressor(hidden_layer_sizes={mf['selected_configs'].get('ffbpn', 'n/a')})`, trained
+`MLPRegressor({cfg_kwargs('ffbpn')})`, trained
 with the Adam optimiser and ReLU activations. Two implementation details are essential.
 The network is wrapped in a `TransformedTargetRegressor` so that both the feature matrix
 and the target are standardised; without this the optimisation fails to converge and the
