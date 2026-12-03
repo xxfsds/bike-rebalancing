@@ -89,5 +89,35 @@
     "scikit_learn": "1.9.1",
     "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel"
   },
-  "note": "Paper numbers must be read from results/*.csv. train_time is not comparable across machines unless n_jobs is stated."
+  "note": "Paper numbers must be read from results/*.csv. train_time is not comparable across machines unless n_jobs is stated. This manifest describes the forecast layer (n_jobs=-1). E5-E7, tab3 and Fig.4-Fig.6 are the separate optimization batch recorded in optimization_results.",
+  "optimization_results": {
+    "source": "experiments/m5-unified-2026-12-02/synthetic",
+    "experiment_commit": "29398f93dbe20e0b1e18cf8dd0e4b1d74d606561",
+    "fast": false,
+    "budget": 3000,
+    "seeds": [0, 1, 2],
+    "e5_runs_per_seed": 5,
+    "e6_rounds": 20,
+    "e6_modes": ["hourly", "station"],
+    "n_jobs": 1,
+    "files": [
+      "results/E5_compare.csv",
+      "results/E5_traces.npz",
+      "results/E5_traces_x.npz",
+      "results/E6_sensitivity.csv",
+      "results/E6_sensitivity_rounds.csv",
+      "results/E6_statistical_tests.csv",
+      "results/e6_hourly/E6_sensitivity.csv",
+      "results/e6_hourly/E6_sensitivity_rounds.csv",
+      "results/E7_scale.csv",
+      "tables/tab3_optimize.csv",
+      "figures/fig4_convergence.pdf",
+      "figures/fig4_convergence.png",
+      "figures/fig5_sensitivity.pdf",
+      "figures/fig5_sensitivity.png",
+      "figures/fig6_scalability.pdf",
+      "figures/fig6_scalability.png"
+    ],
+    "note": "Byte copy of the verified synthetic batch. Not produced by the forecast manifest above. E1-E4, R1-R3, tab1 and tab2 stay with that manifest; E3 and tab1 were measured with n_jobs=-1."
+  }
 }

@@ -203,41 +203,35 @@ BR_N_JOBS=-1 python run_all.py
   re-run the optimisation layer on this branch's predictions, re-run the forecast layer
   too: the previous prediction file was produced with misaligned folds.
 
-  **The sign of the E6 coupling depends on the station table, and the two tables give
-  opposite signs.** Measured with `optimize.run_e6` unchanged, `budget=3000`,
-  `rounds=20`, `noise_mode="station"`, and only `stations.csv` swapped:
+  **The published E6 numbers are the unified batch, not the earlier +0.56 / +3.47 / +12.68 probe.**
+  README section 9 records both panels (`delta_pct`, 20 rounds, ±1 population SD).
+  The synthetic panel is the paper's primary result. The UCI panel is supplementary.
 
-  | `stations.csv` | `base_demand` mean | 0% | 5% | 10% | 20% |
-  |---|---|---|---|---|---|
-  | synthetic (this branch) | 8.961 | 0.00 | +0.56 | +3.47 | **+12.68** |
-  | rebuilt from UCI `hour.csv` | 4.738 | 0.00 | -0.11 | -0.68 | **-2.37** |
+  | panel | `stations.csv` mean `base_demand` | mode | 0% | 5% | 10% | 20% |
+  |---|---|---|---|---|---|---|
+  | synthetic primary | 8.961 | `station` | 0.00 | +3.22 ± 5.37 | +7.28 ± 6.95 | **+16.02 ± 11.81** |
+  | synthetic primary | 8.961 | `hourly` | 0.00 | +0.79 ± 2.58 | +1.87 ± 2.86 | +2.35 ± 5.23 |
+  | UCI supplement | 4.738 | `station` | 0.00 | -0.11 ± 1.49 | -0.68 ± 1.28 | **-2.37 ± 2.54** |
+  | UCI supplement | 4.738 | `hourly` | 0.00 | 0.00 | 0.00 | 0.00 |
 
-  (`delta_pct`, the paired within-round cost difference against the 0% level.) The
-  monotone rise under the synthetic station table is what Section 5.5 needs; the
-  monotone, non-significant fall under the real station table is what the current
-  README section 9 describes. The mechanism is visible in the E5 logs: on the real
-  instance every algorithm ends with the same `unmet` count, so the penalty term
-  `LAMBDA_PENALTY * unmet` is a constant and only the travel term is optimisable --
-  a prediction error then has almost no channel to propagate through. With the
-  synthetic station table the stations are large enough for a loading error to
-  change how many trips are actually served.
-
-  Whichever table is adopted, section 9 of the README and section 5.5 of the paper
-  have to be rewritten to match the numbers that were actually produced.
-- **M5**: `report.fig_sensitivity` currently selects `regret_pct` when that column is
-  present, otherwise `cost_increase_pct`. The current `optimize.run_e6` writes the
-  primary metric as `delta_pct` (the paired, within-round difference against the 0%
-  noise level) alongside the two legacy columns. Figure 5 should plot `delta_pct` with
-  an error bar of `delta_std / sqrt(rounds)`, which is what Section 5.5 describes.
-  `results/E5_traces_x.npz` holds the true evaluation count of every convergence point
-  and is the natural x-axis for Figure 4; `report.py` currently ignores it.
-
-  Note also that the optimisation layer's result files (`results/E5_compare.csv`,
-  `results/E5_traces.npz`, `results/E6_sensitivity.csv`, `results/E7_scale.csv`,
-  `results/R1_astar_stats.csv`) are **inherited unchanged from `main`** in this branch.
-  They were produced in `--fast` mode (one seed, two folds) and before the fold fix, so
-  they are *not* consistent with the results in this branch and must be regenerated
-  rather than carried over.
+  An earlier station-only probe on this branch reported synthetic +0.56 / +3.47 / +12.68.
+  That row is not the frozen batch. Section 5.5 should quote the synthetic `station` row
+  above. On the UCI instance every algorithm ends with the same `unmet` count, so
+  `LAMBDA_PENALTY * unmet` is constant and a prediction error has little room to move
+  the cost. The synthetic stations are large enough for a loading error to change how
+  many trips are actually served. The same synthetic E5–E7 files, Tab.3 and Fig.4–Fig.6
+  are now also at the repository root; see `results/run_manifest.json` key
+  `optimization_results` (`fast: false`, commit `29398f93`).
+- **M5**: `report.fig_sensitivity` plots `delta_pct` / `delta_std` when `delta_pct` is
+  present (`report.py` around the `paired = "delta_pct" in primary` branch) and falls
+  back to `regret_pct` only when that column is absent. The error bar is ±1 SD
+  (`delta_std`), matching README section 9, not `delta_std / sqrt(rounds)`.
+  `report.fig_convergence` reads `results/E5_traces_x.npz` and uses those counts as the
+  x-axis. The top-level `results/E5_compare.csv`, `E5_traces.npz`, `E5_traces_x.npz`,
+  `E6_sensitivity.csv`, `E7_scale.csv` and Fig.4–Fig.6 are a byte copy of
+  `experiments/m5-unified-2026-12-02/synthetic` (code `29398f93`, `fast: false`).
+  They are no longer the inherited `--fast` skeleton. `results/R1_astar_stats.csv`
+  was already identical to that batch and was left in place.
 - **M1**: the repository-level rule that every paper number must be traceable to
   `results/*.csv` is implemented for the forecast layer: `paper/build_m3_sections.py`
   generates the section text from the result files, and `paper/save_leakage.py` fails

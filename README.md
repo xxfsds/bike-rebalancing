@@ -44,6 +44,8 @@ results/*.csv                       全部原始实验数字（写论文只从�
 
 **一条铁律**：论文里的每个数字都必须能在 `results/*.csv` 里找到。禁止手抄、禁止改数。
 
+顶层 `results/E5_compare.csv`、`results/E6_sensitivity.csv`、`results/E7_scale.csv`、`tables/tab3_optimize.csv` 和 Fig.4–Fig.6 与 [`experiments/m5-unified-2026-12-02/synthetic`](experiments/m5-unified-2026-12-02/synthetic) 是同一次不带 `--fast` 的合成运行（代码 `29398f93dbe20e0b1e18cf8dd0e4b1d74d606561`，预算 3000，3 个种子各 5 次，E6 20 轮）。UCI 补充的图和表只在 [`experiments/m5-unified-2026-12-02/uci`](experiments/m5-unified-2026-12-02/uci)，不覆盖这三张图。`python run_all.py` 不带 `--output-dir` 时写到仓库外的 `../experiment-outputs/<时间戳>/`，不会改写这里的文件。开发手册第 11.2 节里 E6 的平线，是修复前逐小时噪声被均值吃掉之后的读法；当前主指标是站点级 `delta_pct`。
+
 ---
 
 ## 2. 目录与模块
@@ -157,13 +159,13 @@ optimize.run_e5 / run_e6 / run_e7
 | `PermissionError: [WinError 5]` 建进程池 | 沙箱/安全软件禁止命名管道 | 运行前设置 `BR_N_JOBS=1` |
 | 中文图例变方框 | 缺中文字体 | 图内**一律用英文**（已经是这么做的） |
 | `matplotlib` 首次运行慢 | 建字体缓存 | 正常，第二次即快 |
-| `run_all.py --fast` 与完整结果不一致 | fast 改了种子数/折数/预算 | 论文数字**只能**用不带 `--fast` 的结果 |
+| `run_all.py --fast` 与完整结果不一致 | fast 改了种子数/折数/预算 | 论文数字**只能**用不带 `--fast` 的结果。顶层 E5–E7 与 Fig.4–Fig.6 已是第 1 节那次合成全量跑；默认 `run_all.py` 写到仓库外的新目录，不会覆盖它们 |
 
 ---
 
 ## 9. E6 预测误差与调度成本
 
-两批使用冻结代码 `29398f93dbe20e0b1e18cf8dd0e4b1d74d606561`。合成面板是论文主实验，UCI 面板用于补充验证。Fig.5 显示 `delta_pct`，即每轮相对 0% 原始 RF 预测的调度成本变化百分比。逐小时误差独立注入，站点持续误差在同一站点的各小时共享。表中为 20 轮的均值 ±1 总体标准差（`ddof=0`），单位为百分比。完美信息 GA 对照保留在 E6 汇总里。
+两批使用冻结代码 `29398f93dbe20e0b1e18cf8dd0e4b1d74d606561`。合成面板是论文主实验，同一批的 E5–E7、Tab.3 和 Fig.4–Fig.6 也在仓库顶层；UCI 面板用于补充验证，图留在归档目录。Fig.5 显示 `delta_pct`，即每轮相对 0% 原始 RF 预测的调度成本变化百分比。逐小时误差独立注入，站点持续误差在同一站点的各小时共享。表中为 20 轮的均值 ±1 总体标准差（`ddof=0`），单位为百分比。完美信息 GA 对照保留在 E6 汇总里。
 
 | 批次 | 模式 | 0% 噪声 | 5% 噪声 | 10% 噪声 | 20% 噪声 |
 |---|---|---:|---:|---:|---:|
