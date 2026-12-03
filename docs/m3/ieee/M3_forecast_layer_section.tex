@@ -1,0 +1,296 @@
+% ---------------------------------------------------------------------------
+% Section fragment -- drop this file into the group paper with
+%
+%     \input{docs/m3/ieee/M3_forecast_layer_section}
+%
+% The figures are read from the sibling directory "figures/". The file carries
+% no preamble and no end-of-document marker: it is meant to be included, not
+% compiled on its own. A standalone wrapper for previewing is written next to
+% it as M3_forecast_layer_section_preview.tex.
+% ---------------------------------------------------------------------------
+
+
+\section{The Prediction Layer: Methodology, Implementation, and Cross-Layer Effects}
+\label{sec:i-section}
+
+This section describes the forecast layer of the pipeline: the panel it is fitted on, the estimator set it compares, the cross-validation protocol under which the comparison is made, and the evidence that the protocol, rather than the choice of estimator, is the binding constraint on the reported skill. Two findings are developed. The first is a failure mode of panel cross-validation: a fold definition carried as a boolean mask does not survive the canonical row order that a modelling pipeline applies, and the resulting misidentification is worth more than the difference between the candidate models. The second is a measurement: the size of the sibling-row leakage channel is a property of the panel rather than of the estimator, and is measured here on two panels that disagree about it. The section closes with the channel through which forecast error reaches dispatching cost, and with the conditions under which that channel has a measurable effect.
+
+\subsection{System Architecture}
+
+The system is organised as four layers with an explicit data flow, shown in Fig. 1. The data layer (L0) generates or loads a panel, computes the feature set and writes the station table. The forecast layer (L1) fits the estimators and writes both the cross-validated result files and the row-level predictions. The optimization layer (L2) consumes those predictions together with the station table, builds the routing cost matrix, and runs the dispatching algorithms. The evaluation layer (L3) aggregates the cost distributions, injects forecast error and produces the figures and tables.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig1_architecture.pdf}
+\caption{Four-layer architecture of the rebalancing pipeline. The forecast layer (L1) is the subject of this section; the artefacts that cross a layer boundary are named on the arrows.}
+\label{fig:arch}
+\end{figure}
+
+Two properties of this organisation are load-bearing for the reproducibility claims that follow. First, the forecast layer and the optimization layer exchange artefacts through files rather than through shared state, so each layer can be re-run in isolation; the cost of that discipline is that the station table and the predictions must be regenerated together, because the station table carries the inventory scale that the cost function multiplies. Second, the number of parallel jobs is an environment variable and never a source constant, and the value actually used is written into the run manifest, so that any reported timing can be interpreted.
+
+\subsection{The Prediction Layer: Methodology}
+
+\subsubsection{Problem Formulation}
+
+Let s denote a station, t an hourly timestamp and y(s,t) the number of bikes requested at station s during hour t. The prediction layer learns a regressor that maps a station-hour feature vector to its demand. The predicted quantity is a count of bikes rather than a count of trips: it is the quantity that determines how many bikes a dispatcher should load onto a vehicle at the start of a route, and it therefore enters the rebalancing decision directly as the loading plan of the optimization layer. Forecasting error is consequently not an end in itself but a proxy; it is propagated into dispatching cost, which the coupling experiment quantifies.
+
+\begin{equation}
+\hat{f}(\mathbf{x}_{s,t}) \mapsto y_{s,t}, \qquad \mathbf{x}_{s,t} = \bigl[\mathcal{C}(t),\,\mathcal{W}(t),\,\mathcal{L}(s,t)\bigr],
+\end{equation}
+
+The feature vector is the concatenation of a calendar block C(t), a weather block W(t) and a lagged-demand block L(s,t).
+
+\subsubsection{Feature Space and the Within-Station Constraint}
+
+The calendar block contains the hour of day, the day of week, a weekend indicator, the season index and a rush-hour indicator; these are deterministic functions of t alone. The weather block contains the weather category, temperature, humidity and wind speed. The lagged-demand block contains the previous hour, the same hour on the previous day, and the rolling mean over the preceding twenty-four hours.
+
+The lagged block carries the only non-trivial constraint in this layer: every lag must be computed inside a station. A lag taken across station boundaries would expose a neighbouring station's recent demand to the model, and a rolling window that straddles a boundary would mix unrelated stations into the same statistic. Such a feature is not merely uninformative but silently leaky, because the panel is ordered by station and a naive window therefore straddles stations without any visible discontinuity. The data layer computes each lag with a station-grouped shift and each rolling window with a station-grouped transform, and the repository contains an assertion that verifies this property on every run.
+
+The relative usefulness of the three groups is measured directly from the permutation importance of the fitted ensemble. On the primary panel the leading features are `lag\_24` (0.7946), `lag\_1` (0.0493), `weather` (0.0392); on the secondary panel they are `lag\_1` (0.6240), `lag\_24` (0.1960), `hour` (0.0792). The change of leading feature between panels is not a modelling artefact; the discussion below interprets it.
+
+\subsubsection{Time-Series Cross-Validation and the Sibling-Row Channel}
+
+The panel carries 40 rows per timestamp. If the rows were split at random, a held-out row (s,t) would have its 39 sibling stations at the same hour t in the training set, and a model that has learned the cross-station structure could reconstruct much of the answer. A random split therefore measures interpolation across a panel, not forecasting.
+
+We quantify this rather than asserting it. The same estimator is evaluated under two split regimes, with and without the lagged block. Removing the lagged block is what isolates the sibling-row channel: with lags present the model largely ignores siblings, which masks the leak; without them the leak becomes the dominant source of generalisation error.
+
+\begin{table}[!t]
+\centering
+\caption{Random split against expanding-window split on the two panels. The gap is the inflation of the apparent skill that a random row-wise split would report.}
+\label{tab:leak}
+\begin{tabular}{cccccc}
+\toprule
+Panel & Feature set & Random $R^2$ & Ordered $R^2$ & Gap & Relative \\
+\midrule
+Synthetic panel & with lag block (12) & 0.8686 & 0.8554 & +0.0132 & +1.5\% \\
+Synthetic panel & without lag block (9) & 0.5355 & 0.5462 & -0.0107 & -2.0\% \\
+UCI panel & with lag block (12) & 0.8374 & 0.7917 & +0.0457 & +5.8\% \\
+UCI panel & without lag block (9) & 0.5269 & 0.3872 & +0.1397 & +36.1\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The two panels behave differently, and the reason is structural. On the primary panel the random split changes the score by +0.0132 with the lagged block present and by -0.0107 without it, so the sibling channel is not exploitable there. On the secondary panel the same two comparisons give +0.0457 and +0.1397: once the lagged block is removed the sibling channel becomes material.
+
+The reason is how the two panels were built. The secondary panel apportions one city-level hourly series across forty stations with a multinomial draw, so every station carries the same underlying city signal and a held-out station-hour can be reconstructed from its siblings. The primary panel gives each station its own generation process with its own noise, so the siblings of a row carry no information about it and there is nothing for a random split to exploit. We use the expanding-window split throughout, on both panels, so that the protocol is identical and the two sets of numbers remain directly comparable.
+
+\subsubsection{Hyper-Parameter Selection Policy}
+
+The hyper-parameter configuration is selected once, on seed 0 only, and is then frozen and shared by every seed. Selecting per seed would give every seed a different model and would make the comparison between the candidate models ill-defined.
+
+A second rule is required for reproducibility. When two configurations are separated by less than the environmental noise floor, the simpler one is selected. The motivation is empirical: the two feed-forward configurations differ by roughly 0.003 to 0.004 in $R^2$, which is smaller than the variation induced by differences in the numpy build of the reference machine, and without an explicit tie-break the selected configuration can flip from one machine to another, which silently changes the corresponding row of the model table. We therefore treat a difference below 0.005 in $R^2$ as a tie and resolve it in favour of the structurally simpler model, and we record the margin in the run manifest so that the rule travels with the numbers.
+
+\subsubsection{Metrics and Ablation Design}
+
+Three metrics are reported: the root mean squared error, the mean absolute error and the coefficient of determination. They are defined once and computed by a single implementation; no module is permitted to define its own metric, because a second definition would silently break the comparison between experiments.
+
+The ablation removes one feature group at a time from the full model. The variant that keeps nothing but the lagged-demand features is a deliberate control: it answers what the model can achieve from autocorrelation alone.
+
+\subsection{The Prediction Layer: Implementation}
+
+\subsubsection{Canonical Row Order and Fold-Index Semantics}
+
+This subsection describes the implementation detail that the rest of the pipeline depends on.
+
+Two entry points fed the estimators the same records in a different order: one loaded the panel through a sort on (timestamp, station), while the pipeline entry point used the frame returned by the data layer, which is ordered by station. Tree ensembles draw their bootstrap samples by row index, so the same seed over the same records in a different order produces a different model. Measured on this data, the predicted values differed on every row, with a maximum absolute difference of 4.74 and a mean of 0.21; because the dispatching instance rounds the station-level mean prediction into an integer loading plan, such a difference changes the instance itself. All modelling entry points therefore apply a single canonical sort before any estimator is fitted.
+
+The canonical sort, however, invalidates a fold definition that was carried as a boolean mask. A mask is positional: it selects whichever rows currently occupy those positions. Once the frame is re-sorted, the mask selects a different set of records while the time window it covers remains correct, so the split quietly stops being the split that was intended.
+
+We measured the effect directly by constructing both variants on the same panel, with identical fold boundaries and identical hyper-parameters. The masked variant reached an $R^2$ of 0.7625 and the indexed variant 0.8554, a difference of 0.093. The diagnostic is more instructive than the score: for the first fold the two splits selected the same number of test rows, 9,600, but only 17.5 percent of them were the same records, and the masked test timestamps were scattered across the whole series while the intended test window was contiguous.
+
+The fix is therefore a matter of semantics rather than of tuning: the fold constructor returns integer row indices computed on the canonical frame, and every consumer applies the canonical sort before it uses them. The pipeline is then exactly reproducible: a clean checkout re-runs to bit-identical result files, with the wall-clock training time the only field that differs between machines.
+
+\subsubsection{Model Implementations}
+
+The three linear baselines share one construction, a standardiser followed by the estimator. Standardisation is mandatory for the penalised variants because the penalties are applied directly to the coefficients and are therefore not scale invariant. The ensemble is a random forest (Breiman); three configurations were searched over the number of estimators, the tree depth and the minimum leaf size, and the configuration fixed by the selection policy is used for every seed. The feed-forward backpropagation network (Rumelhart et al.) is realised with a multi-layer perceptron and is wrapped so that both the feature matrix and the target are standardised; without this the optimisation fails to converge and the coefficient of determination is negative. Early stopping bounds the training cost.
+
+\subsubsection{Reproducibility Contract}
+
+The repository follows one rule: every number that appears in this section must be traceable to a file under the results directory. The text of the methodology and the implementation is not written by hand; it is emitted by a generator that reads the result files and substitutes their values, so that the text and the repository cannot drift apart. A second guard fails with a non-zero exit code if a value quoted in the text is absent from the corresponding result file.
+
+Parallelism is controlled exclusively through an environment variable. The committed default remains one, because restricted execution environments may forbid the creation of inter-process pipes; the value actually used for a reported measurement is recorded in the run manifest and is quoted wherever a timing appears. The data layer offers two entry points that share one implementation, so that the synthetic and the secondary panel are produced by the same code path and differ only in the input file.
+
+\subsection{The Optimization Layer}
+
+\subsubsection{Routing and the Cost Matrix}
+
+Stations are placed on a grid with obstacles, and the travel cost between two stations is the length of the shortest admissible path, computed with A*. The detour ratio of the resulting metric against the Euclidean distance is 1.281 over 780 station pairs, with a mean of 20.6 node expansions per query and a maximum of 94.
+
+\subsubsection{Dispatching Algorithms and the Evaluation Budget}
+
+Three metaheuristics and one constructive baseline are compared under a shared evaluation budget, so that the comparison is a comparison of search efficiency rather than of search time. The budget, the number of rounds and the seed set are recorded in the run manifest.
+
+\subsubsection{Coupling Forecast Error into Dispatching Cost}
+
+The dispatching instance is built from the forecast, so a forecast error changes the instance. To measure the coupling, error is injected into the predictions at a controlled level and the dispatching cost is recomputed on the same instance with the same randomisation. The primary metric is the paired, within-round percentage change of the true cost against the noiseless level of the same mode, which removes the between-round variance that otherwise dominates. The analysis protocol was specified before the runs: one family of six comparisons per panel, two-sided one-sample tests against zero, and a Holm correction within the family.
+
+\subsection{Experiments}
+
+\subsubsection{Setup}
+
+All forecast experiments use three seeds, five expanding-window folds and a held-out test segment of 20\% of the panel. The primary panel is generated deterministically by the data layer with 40 stations over 60 days, giving 57,600 rows over 1,440 hourly timestamps; the secondary panel is the citywide hourly file of the UCI Bike Sharing repository, apportioned across the same number of stations. The measurement environment was Python 3.11.9 with scikit-learn 1.9.1, numpy 2.4.6 and pandas 2.2.3, and the number of parallel jobs used for the reported timings was -1; timings taken under different values are not comparable.
+
+\subsubsection{Forecast Accuracy}
+
+\begin{table}[!t]
+\centering
+\caption{Model comparison under the expanding-window protocol, averaged over three seeds. Lower is better for the error columns, higher for R2.}
+\label{tab:acc}
+\begin{tabular}{cccc}
+\toprule
+Model & RMSE & MAE & $R^2$ \\
+\midrule
+RF & 3.9715 & 2.6145 & 0.8557 \\
+FFBPN & 4.2096 & 2.9138 & 0.8374 \\
+Linear & 4.5536 & 3.1735 & 0.8104 \\
+Ridge & 4.5537 & 3.1736 & 0.8104 \\
+Lasso & 4.6505 & 3.1479 & 0.8022 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The ensemble is the strongest model on the primary panel with an $R^2$ of 0.8557, followed by the feed-forward network at 0.8374, and the linear baselines at 0.8104. On the secondary panel the same ordering holds, with the ensemble at 0.7854 and the network at 0.7643. The absolute level is markedly lower on the secondary panel, and the discussion below explains why that difference should not be read as a difference in model quality.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_forecast_synthetic.pdf}
+\caption{Forecast behaviour on the primary panel. (a) Seven days of the held-out segment for the station whose base demand is the median of the panel (station 19, base demand 8.9); the rule uses the covariates only and does not depend on the outcome. (b) Calibration of the three models, binned into twenty bins of equal count; the error bar is the 95 per cent confidence interval of the mean actual demand in the bin, and the dashed line is the identity. (c) Station-level R2 over the 40 stations of the panel; the band is the interquartile range and the line the median. Every quantity in this figure is computed from the committed prediction file and is therefore pooled over the whole held-out segment; the fold-averaged cross-validated values are in the model-comparison table.}
+\label{fig:forecast}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_forecast_uci.pdf}
+\caption{The same three panels on the secondary panel, for the station whose base demand is the median of that panel (station 35). The held-out segment of this panel is 139,040 station-hours rather than 11,520, so its station-level scores are estimated from more data and are more concentrated. On this panel the feed-forward network and the forest are separated by less than the seed-to-seed spread of either, and the ordering of the two therefore depends on the estimator: the pooled score of the network exceeds that of the forest, while the cross-validated mean of the model-comparison table does not.}
+\label{fig:forecastuci}
+\end{figure}
+
+\subsubsection{Feature Ablation}
+
+\begin{table}[!t]
+\centering
+\caption{Feature ablation on the primary panel. The delta is relative to the full feature set.}
+\label{tab:abl}
+\begin{tabular}{cccc}
+\toprule
+Feature set & RMSE & $R^2$ & $\Delta R^2$ \\
+\midrule
+Full & 3.9751 & 0.8554 & +0.0000 \\
+no weather & 4.3076 & 0.8301 & -0.0253 \\
+no calendar & 4.4965 & 0.8151 & -0.0403 \\
+lag only & 4.9380 & 0.7769 & -0.0785 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the primary panel the weather group is worth 0.0253 and the calendar group 0.0403, while the lagged-demand control retains 0.7769. On the secondary panel the calendar group is worth 0.1129 and the weather group only 0.0021. The two panels therefore disagree about the weather variables, which is itself a result.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_clusters_synthetic.pdf}
+\caption{Station clusters and the selection of the number of clusters on the primary panel. (a) The 40 stations on the routing grid, coloured by cluster and sized by base demand; the cross marks the cluster centroid. The clusters are k-means over the hourly demand profiles and not over the grid coordinates, which is why the two groups interleave spatially. (b) Mean silhouette score against the number of clusters. (c) Within-cluster sum of squares against the number of clusters.}
+\label{fig:clusters}
+\end{figure}
+
+\subsubsection{Leakage Quantification}
+
+The leakage table reports the measurement discussed in the cross-validation subsection. The consequence for the reported skill is direct: on the secondary panel a random split would have reported an $R^2$ that is +0.1397 too high once the lagged block is removed, which is larger than the gap between the ensemble and the feed-forward network.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig4_leakage.pdf}
+\caption{The sibling-row leakage channel on the two panels. (a) The gain that a random split buys over the expanding-window split, with the lagged block present and with it removed. (b) The two scores the gain is computed from. The channel is negligible on the primary panel and material on the secondary panel, so its size is a property of how the panel was constructed and not of the estimator.}
+\label{fig:leak}
+\end{figure}
+
+\subsubsection{Forecast Error and Dispatching Cost}
+
+\begin{table}[!t]
+\centering
+\caption{Coupling between injected forecast error and dispatching cost on the primary panel, station-level noise, twenty rounds. The percentage change is the paired within-round difference against the noiseless level; the p-value is the Holm-adjusted value of a two-sided one-sample test against zero.}
+\label{tab:e6syn}
+\begin{tabular}{cccccc}
+\toprule
+Noise & Delta \% & SD & t & p (Holm) & Reject \\
+\midrule
+0.05 & +3.22 & 5.37 & 2.616 & 0.0510 & no \\
+0.10 & +7.28 & 6.95 & 4.560 & 0.0011 & yes \\
+0.20 & +16.02 & 11.81 & 5.910 & 0.0001 & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\centering
+\caption{The same measurement on the secondary panel.}
+\label{tab:e6uci}
+\begin{tabular}{cccccc}
+\toprule
+Noise & Delta \% & SD & t & p (Holm) & Reject \\
+\midrule
+0.05 & -0.11 & 1.49 & -0.328 & 1.0000 & no \\
+0.10 & -0.68 & 1.28 & -2.315 & 0.1598 & no \\
+0.20 & -2.37 & 2.54 & -4.054 & 0.0041 & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On the primary panel the coupling is monotone and significant beyond the ten percent level: the change is +7.28\% at the ten percent level with an adjusted p-value of 1.07e-03, and +16.02\% at the twenty percent level with an adjusted p-value of 6.52e-05. On the secondary panel the coupling is of the opposite sign, -2.37\% at the twenty percent level, and is significant only there with an adjusted p-value of 4.06e-03. The discussion below explains the sign.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig5_sensitivity.pdf}
+\caption{Coupling between injected forecast error and dispatching cost. (a) Primary panel. (b) Secondary panel. Each point is the mean of the paired within-round difference against the noiseless level over twenty rounds; the error bar is one standard deviation of that difference and the strip above the axis gives the Holm-adjusted p-value of a two-sided one-sample test against zero. The two panels share a vertical scale because the interesting fact about them is that the sign of the coupling differs.}
+\label{fig:sens}
+\end{figure}
+
+\subsection{Discussion}
+
+\subsubsection{Why the Primary Panel Scores Higher}
+
+The ensemble reaches an $R^2$ of 0.8557 on the primary panel and 0.7854 on the secondary panel. This difference is a property of the data and not of the estimator, and three observations support that reading. The leading feature changes from the same hour of the previous day to the previous hour; the weather group is informative on one panel and nearly irrelevant on the other; and the station clusters are sharply separated on the primary panel and weakly separated on the secondary panel. The primary panel is generated from a process that contains a strong daily autocorrelation term, so a model that recovers that term recovers a large part of the answer. The secondary panel is citywide data apportioned across stations, where the daily structure is weaker and the stations are strongly correlated with one another rather than with their own history.
+
+We therefore report the primary panel as the configuration in which the system is developed and the secondary panel as the external check, and we do not compare the absolute scores across panels as if they measured the same quantity. The leakage measurement in the leakage table is the one result that requires both panels, because the size of the sibling-row channel is itself a property of the panel.
+
+\subsubsection{The Sign of the Coupling Depends on the Station Scale}
+
+The coupling between forecast error and dispatching cost has opposite signs on the two panels: +16.02\% at the twenty percent level on the primary panel against -2.37\% on the secondary panel. The mechanism is visible in the dispatch logs. On the secondary panel every algorithm attains the same number of unserved requests, so the penalty term of the objective is a constant that no algorithm can influence, and only the travel term is optimisable. A forecast error then has almost no channel through which to reach the objective, and what remains is swamped by the between-round variance. On the primary panel the stations are large enough that a loading error changes how many requests are actually served, and the coupling becomes both monotone and statistically significant.
+
+This has a practical consequence for the design of the system rather than only for its evaluation. The dispatching policy of the primary panel is sensitive to forecast quality and the dispatching policy of the secondary panel is not, and the difference between them is the scale of the stations relative to the granularity of the loading plan. An operator who wishes to improve the dispatching cost by improving the forecast should first check whether the loading plan is fine enough for the improvement to propagate at all.
+
+\subsubsection{Threats to Validity}
+
+Four limitations should be stated plainly. First, the secondary panel has no station dimension of its own; the station structure is a documented apportionment of one city-level series, and the consequence of that apportionment -- a shared city signal across stations -- is precisely what makes the sibling-row channel material there. The leakage result is therefore a statement about this construction and not about the UCI data as such. Second, the inference about the coupling rests on twenty rounds of randomisation of a fixed fitted model on fixed instances; the rounds supply the differences, but they do not supply the variability of the fitted model or of the instances. Third, the multiplicity correction treats the six comparisons of a panel as a single family and does not test across panels. Fourth, the evaluation budget of the metaheuristics is a design decision, and the ranking of the algorithms should be read as conditional on it.
+
+\subsection{Reproduction}
+
+The complete experimental chain is re-executed from a clean checkout with the following commands, in the order given.
+
+\begin{flushleft}\ttfamily\small
+\# 1. data layer and forecast layer, primary panel
+BR\_N\_JOBS=-1 python run\_m3\_synthetic.py
+
+\# 2. figures of the forecast layer
+python paper/make\_figs\_m3.py
+
+\# 3. leakage measurement
+python paper/leakage\_iso.py --label synthetic
+
+\# 4. regenerate the paper text from the result files
+python paper/build\_m3\_sections.py
+
+\# 5. verify that the text and the result file agree
+python paper/save\_leakage.py --verify-only
+
+\# 6. figures of this section (both panels)
+python paper/ieee/make\_ieee\_figs.py \textbackslash{}
+    --unified <workspace>/unified \textbackslash{}
+    --panel synthetic=<workspace>/m3syn/data \textbackslash{}
+    --panel uci=<workspace>/m3real/data \textbackslash{}
+    --out paper/ieee/build/figures
+
+\# 7. this section, in LaTeX and in Word
+python paper/ieee/build\_ieee\_doc.py --mode section
+\end{flushleft}
+
+The secondary panel is produced by the same code path through a second entry point that reads the hourly file of the UCI repository. Every number quoted above is read from a result file that the commands above regenerate.

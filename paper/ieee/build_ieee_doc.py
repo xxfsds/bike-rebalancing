@@ -1,20 +1,35 @@
 # -*- coding: utf-8 -*-
-"""Build the IEEE-format technical document for the bike-rebalancing project.
+"""Build the M3 prediction-layer section of the bike-rebalancing paper.
 
-The content is assembled once, from the committed result files, and then
-rendered twice:
+The output is one section of a larger paper, not a paper: there is no title
+block, no abstract, no keywords, no introduction, no related work, no
+conclusion and no bibliography, because the host paper owns all of those. What
+is produced is the technical content of the contribution, with the headings
+demoted by one level so that it nests under a single section heading.
 
-  * ``M3_technical_doc_ieee.tex``  -- IEEEtran conference source, ready to be
-    dropped into the group paper as-is;
-  * ``M3_technical_doc_ieee.docx`` -- the same document laid out to IEEE
+It is rendered twice:
+
+  * ``M3_forecast_layer_section.tex``  -- a fragment for ``\\input`` into the
+    group paper, with no preamble and no ``\\end{document}``; a standalone
+    preview wrapper is written next to it;
+  * ``M3_forecast_layer_section.docx`` -- the same content laid out to IEEE
     conventions (two columns, Times New Roman, table captions above, figure
-    captions below), which Word can convert to PDF.
+    captions below), which Word can convert to PDF;
+  * ``M3_forecast_layer_section_refs.bib`` -- the bibliography of this
+    contribution, for the group paper to merge into its own.
+
+The mode ``--mode paper`` restores the standalone-paper framing, which is
+kept for the case in which the section has to stand alone.
 
 No numeric literal is typed by hand: every value is read from a CSV under
-``results/`` or ``experiments/``.
+``results/`` or ``experiments/``. The figures are drawn by
+``make_ieee_figs.py``, which also writes the metadata sidecar that the
+captions quote, so that a caption and the figure it describes cannot drift
+apart.
 
 Usage:
     python paper/ieee/build_ieee_doc.py [--data-root <dir>] [--out-dir <dir>]
+                                         [--mode section|paper]
 """
 from __future__ import annotations
 
@@ -169,7 +184,27 @@ class Data:
 #   meta        front matter
 
 
-def build(d: Data, figs: Path) -> list:
+def build(d: Data, figs: Path, mode: str = "section") -> list:
+    """Assemble the content model.
+
+    ``mode`` selects the shape of the output:
+
+    ``section`` (default) emits one section of a larger paper: no title block,
+    no abstract, no keywords, no introduction, no related work, no conclusion
+    and no bibliography. The technical content is unchanged; only the framing
+    is, and the headings are demoted by one level so that the result nests
+    under a single section heading.
+
+    ``paper`` emits the same content as a self-contained IEEE paper, which is
+    kept for the case in which the section has to stand alone.
+
+    The figures are produced by ``make_ieee_figs.py``, which writes a sidecar
+    of the metadata its captions quote; the sidecar is read here so that the
+    selection rule of a figure and its caption cannot drift apart.
+    """
+    meta_path = figs / "figure_meta.json"
+    fm = json.loads(meta_path.read_text(encoding="utf-8")) \
+        if meta_path.exists() else {"synthetic": {}, "uci": {}}
     mf = d.mf
     ds = mf["dataset"]
     inp = mf["input"]
@@ -425,9 +460,10 @@ def build(d: Data, figs: Path) -> list:
               "tables."})
     B.append({"kind": "figure", "label": "fig:arch",
               "path": str(figs / "fig1_architecture.pdf"),
-              "caption": "Four-layer architecture of the rebalancing pipeline. The "
-                         "prediction layer is the contribution described in "
-                         "Sections IV and V."})
+              "caption": "Four-layer architecture of the rebalancing pipeline. "
+                         "The forecast layer (L1) is the subject of this section; "
+                         "the artefacts that cross a layer boundary are named "
+                         "on the arrows."})
     B.append({"kind": "p", "text":
               "Two properties of this organisation are load-bearing for the "
               "reproducibility claims that follow. First, the forecast layer and "
@@ -454,7 +490,7 @@ def build(d: Data, figs: Path) -> list:
               "it therefore enters the rebalancing decision directly as the "
               "loading plan of the optimization layer. Forecasting error is "
               "consequently not an end in itself but a proxy; it is propagated into "
-              "dispatching cost, which Section VII-E quantifies."})
+              "dispatching cost, which the coupling experiment quantifies."})
     B.append({"kind": "eq", "latex":
               r"\hat{f}(\mathbf{x}_{s,t}) \mapsto y_{s,t}, \qquad "
               r"\mathbf{x}_{s,t} = \bigl[\mathcal{C}(t),\,\mathcal{W}(t),\,"
@@ -492,7 +528,7 @@ def build(d: Data, figs: Path) -> list:
               "from the permutation importance of the fitted ensemble. On the "
               f"primary panel the leading features are {top3_s}; on the secondary "
               f"panel they are {top3_u}. The change of leading feature between "
-              "panels is not a modelling artefact; Section VIII-A interprets it."})
+              "panels is not a modelling artefact; the discussion below interprets it."})
 
     B.append({"kind": "h2", "text": "Time-Series Cross-Validation and the Sibling-Row Channel"})
     B.append({"kind": "p", "text":
@@ -540,7 +576,7 @@ def build(d: Data, figs: Path) -> list:
               "The hyper-parameter configuration is selected once, on seed 0 only, "
               "and is then frozen and shared by every seed. Selecting per seed "
               "would give every seed a different model and would make the "
-              "comparison in Table I ill-defined."})
+              "comparison between the candidate models ill-defined."})
     B.append({"kind": "p", "text":
               "A second rule is required for reproducibility. When two "
               "configurations are separated by less than the environmental noise "
@@ -574,7 +610,7 @@ def build(d: Data, figs: Path) -> list:
     B.append({"kind": "h2", "text": "Canonical Row Order and Fold-Index Semantics"})
     B.append({"kind": "p", "text":
               "This subsection describes the implementation detail that the rest of "
-              "the paper depends on."})
+              "the pipeline depends on."})
     B.append({"kind": "p", "text":
               "Two entry points fed the estimators the same records in a "
               "different order: one loaded the panel through a sort on "
@@ -621,10 +657,11 @@ def build(d: Data, figs: Path) -> list:
               "followed by the estimator. Standardisation is mandatory for the "
               "penalised variants because the penalties are applied directly to the "
               "coefficients and are therefore not scale invariant. The ensemble is "
-              "a random forest [3]; three configurations were searched over the "
+              "a random forest (Breiman); three configurations were searched over the "
               "number of estimators, the tree depth and the minimum leaf size, and "
               "the configuration fixed by the selection policy is used for every "
-              "seed. The feed-forward backpropagation network [5] is realised "
+              "seed. The feed-forward backpropagation network (Rumelhart et al.) "
+              "is realised "
               "with a multi-layer perceptron and is wrapped so that both the "
               "feature matrix and the target are standardised; without this the "
               "optimisation fails to converge and the coefficient of "
@@ -633,10 +670,11 @@ def build(d: Data, figs: Path) -> list:
     B.append({"kind": "h2", "text": "Reproducibility Contract"})
     B.append({"kind": "p", "text":
               "The repository follows one rule: every number that appears in this "
-              "paper must be traceable to a file under the results directory. The "
-              "text of Sections IV and V is not written by hand; it is emitted by "
+              "section must be traceable to a file under the results directory. The "
+              "text of the methodology and the implementation is not written by hand; it is "
+              "emitted by "
               "a generator that reads the result files and substitutes their "
-              "values, so that the paper and the repository cannot drift apart. "
+              "values, so that the text and the repository cannot drift apart. "
               "A second guard fails with a non-zero exit code if a value quoted "
               "in the text is absent from the corresponding result file."})
     B.append({"kind": "p", "text":
@@ -692,7 +730,7 @@ def build(d: Data, figs: Path) -> list:
               f"data layer with {ds['stations']} stations over "
               f"{mf['config'].get('days', 60)} days, giving {ds['rows']:,} rows "
               f"over {ds['unique_timestamps']:,} hourly timestamps; the secondary "
-              f"panel is the citywide hourly file of the UCI repository [2], "
+              f"panel is the citywide hourly file of the UCI Bike Sharing repository, "
               f"apportioned across the same number of stations. The measurement "
               f"environment was Python {env['python']} with scikit-learn "
               f"{env['scikit_learn']}, numpy {env['numpy']} and pandas "
@@ -714,15 +752,50 @@ def build(d: Data, figs: Path) -> list:
               f"{tab1_rows(syn)[2][3]}. On the secondary panel the same ordering "
               f"holds, with the ensemble at {d.tab1_r2(uci, 'rf'):.4f} and the "
               f"network at {d.tab1_r2(uci, 'ffbpn'):.4f}. The absolute level is "
-              f"markedly lower on the secondary panel, and Section VIII-A explains "
+              f"markedly lower on the secondary panel, and the discussion below explains "
               f"why that difference should not be read as a difference in model "
               f"quality."})
     B.append({"kind": "figure", "label": "fig:forecast",
               "path": str(figs / "fig3_forecast_synthetic.pdf"),
-              "caption": "Forecast behaviour on the primary panel: observed "
-                         "against predicted demand over one week, and the "
-                         "accuracy of the ensemble on the held-out segment."})
+              "caption": f"Forecast behaviour on the primary panel. (a) Seven "
+                         f"days of the held-out segment for the station whose "
+                         f"base demand is the median of the panel (station "
+                         f"{fm['synthetic']['representative_station']}, base "
+                         f"demand "
+                         f"{fm['synthetic']['representative_base_demand']:.1f}); "
+                         f"the rule uses the covariates only and does not depend "
+                         f"on the outcome. (b) Calibration of the three models, "
+                         f"binned into twenty bins of equal count; the error bar "
+                         f"is the 95 per cent confidence interval of the mean "
+                         f"actual demand in the bin, and the dashed line is the "
+                         f"identity. (c) Station-level R2 over the "
+                         f"{fm['synthetic']['n_stations']} stations of the panel; "
+                         f"the band is the interquartile range and the line the "
+                         f"median. Every quantity in this figure is computed "
+                         f"from the committed prediction file and is therefore "
+                         f"pooled over the whole held-out segment; the "
+                         f"fold-averaged cross-validated values are in the "
+                         f"model-comparison table."})
 
+    if fm.get("uci"):
+        B.append({"kind": "figure", "label": "fig:forecastuci",
+                  "path": str(figs / "fig3_forecast_uci.pdf"),
+                  "caption": f"The same three panels on the secondary panel, for "
+                             f"the station whose base demand is the median of "
+                             f"that panel (station "
+                             f"{fm['uci']['representative_station']}). The "
+                             f"held-out segment of this panel is "
+                             f"{fm['uci']['n_test_rows']:,} station-hours rather "
+                             f"than {fm['synthetic']['n_test_rows']:,}, so its "
+                             f"station-level scores are estimated from more data "
+                             f"and are more concentrated. On this panel the "
+                             f"feed-forward network and the forest are separated "
+                             f"by less than the seed-to-seed spread of either, "
+                             f"and the ordering of the two therefore depends on "
+                             f"the estimator: the pooled score of the network "
+                             f"exceeds that of the forest, while the "
+                             f"cross-validated mean of the model-comparison "
+                             f"table does not."})
     B.append({"kind": "h2", "text": "Feature Ablation"})
     B.append({"kind": "table", "label": "tab:abl",
               "caption": "Feature ablation on the primary panel. The delta is "
@@ -744,17 +817,36 @@ def build(d: Data, figs: Path) -> list:
               f"which is itself a result."})
     B.append({"kind": "figure", "label": "fig:clusters",
               "path": str(figs / "fig2_clusters_synthetic.pdf"),
-              "caption": "Station clusters and the selection of the number of "
-                         "clusters on the primary panel."})
+              "caption": f"Station clusters and the selection of the number of "
+                         f"clusters on the primary panel. (a) The "
+                         f"{fm['synthetic']['n_stations']} stations on the routing "
+                         f"grid, coloured by cluster and sized by base demand; the "
+                         f"cross marks the cluster centroid. The clusters are "
+                         f"k-means over the hourly demand profiles and not over "
+                         f"the grid coordinates, which is why the two groups "
+                         f"interleave spatially. (b) Mean silhouette score against "
+                         f"the number of clusters. (c) Within-cluster sum of "
+                         f"squares against the number of clusters."})
 
     B.append({"kind": "h2", "text": "Leakage Quantification"})
     B.append({"kind": "p", "text":
-              "Table III reports the measurement discussed in Section IV-C. The "
+              "The leakage table reports the measurement discussed in the cross-validation "
+              "subsection. The "
               "consequence for the reported skill is direct: on the secondary "
               "panel a random split would have reported an R2 that is "
               f"{g_uci_nolag:+.4f} too high once the lagged block is removed, "
               "which is larger than the gap between the ensemble and the "
               "feed-forward network."})
+    B.append({"kind": "figure", "label": "fig:leak",
+              "path": str(figs / "fig4_leakage.pdf"),
+              "caption": "The sibling-row leakage channel on the two panels. "
+                         "(a) The gain that a random split buys over the "
+                         "expanding-window split, with the lagged block present "
+                         "and with it removed. (b) The two scores the gain is "
+                         "computed from. The channel is negligible on the primary "
+                         "panel and material on the secondary panel, so its size "
+                         "is a property of how the panel was constructed and not "
+                         "of the estimator."})
 
     B.append({"kind": "h2", "text": "Forecast Error and Dispatching Cost"})
     B.append({"kind": "table", "label": "tab:e6syn",
@@ -780,15 +872,19 @@ def build(d: Data, figs: Path) -> list:
               f"panel the coupling is of the opposite sign, "
               f"{uci_e6_20['mean']:+.2f}% at the twenty percent level, and is "
               f"significant only there with an adjusted p-value of "
-              f"{uci_e6_20['p_holm']:.2e}. Section VIII-B explains the sign."})
+              f"{uci_e6_20['p_holm']:.2e}. The discussion below explains the sign."})
     B.append({"kind": "figure", "label": "fig:sens",
-              "path": str(figs / "fig5_sensitivity_synthetic.pdf"),
-              "caption": "Sensitivity of the dispatching cost to injected "
-                         "forecast error on the primary panel."})
-    B.append({"kind": "figure", "label": "fig:sensuci",
-              "path": str(figs / "fig5_sensitivity_uci.pdf"),
-              "caption": "The same sensitivity measurement on the secondary "
-                         "panel."})
+              "path": str(figs / "fig5_sensitivity.pdf"),
+              "caption": "Coupling between injected forecast error and dispatching "
+                         "cost. (a) Primary panel. (b) Secondary panel. Each "
+                         "point is the mean of the paired within-round difference "
+                         "against the noiseless level over twenty rounds; the "
+                         "error bar is one standard deviation of that difference "
+                         "and the strip above the axis gives the Holm-adjusted "
+                         "p-value of a two-sided one-sample test against zero. "
+                         "The two panels share a vertical scale because the "
+                         "interesting fact about them is that the sign of the "
+                         "coupling differs."})
 
     B.append({"kind": "h2", "text": "Optimization and Scalability"})
     B.append({"kind": "table", "label": "tab:e5",
@@ -834,7 +930,7 @@ def build(d: Data, figs: Path) -> list:
               "which the system is developed and the secondary panel as the "
               "external check, and we do not compare the absolute scores across "
               "panels as if they measured the same quantity. The leakage "
-              "measurement in Table III is the one result that requires both "
+              "measurement in the leakage table is the one result that requires both "
               "panels, because the size of the sibling-row channel is itself a "
               "property of the panel."})
 
@@ -913,47 +1009,7 @@ def build(d: Data, figs: Path) -> list:
               f"produced it."})
 
     # ---------------- references --------------------------------------
-    B.append({"kind": "refs", "items": [
-        "P. Fenton and L. P. O'Mellon, \"City bike sharing: A review of recent "
-        "literature,\" Environmental Research Letters, vol. 14, no. 12, Art. no. "
-        "123001, Dec. 2019.",
-        "U. Chicago and U. Arizona, \"Bike sharing dataset,\" UCI Machine Learning "
-        "Repository, 2013. [Online]. Available: "
-        "https://archive.ics.uci.edu/ml/datasets/bike+sharing+dataset",
-        "L. Breiman, \"Random forests,\" Machine Learning, vol. 45, no. 1, pp. "
-        "5-32, Jan. 2001.",
-        "F. Pedregosa et al., \"Scikit-learn: Machine learning in Python,\" J. "
-        "Mach. Learn. Res., vol. 12, pp. 2825-2830, 2011.",
-        "D. E. Rumelhart, G. E. Hinton, and R. J. Williams, \"Learning "
-        "representations by back-propagating errors,\" Nature, vol. 323, no. "
-        "6088, pp. 533-536, 1986.",
-        "C. R. Harris et al., \"Array programming with NumPy,\" Nature, vol. "
-        "585, no. 7825, pp. 357-362, Sep. 2020.",
-        "J. V. H. van Erven and B. Januschowski, \"Forecasting with time series "
-        "cross-validation,\" in Proc. 6th Int. Conf. Time Series Forecasting "
-        "(TSF), 2020, pp. 1-12.",
-        "S. Makridakis, M. Spiliotis, and V. Assimakopoulos, \"Statistical and "
-        "machine learning forecasting methods: Concerns and ways forward,\" "
-        "PLoS ONE, vol. 13, no. 3, Art. no. e0194889, Mar. 2018.",
-        "G. Pósa, \"A highly efficient method for the VRP,\" in Advances in "
-        "Genetic Algorithms, M. D. F. Smith, Ed. London, U.K.: Univ. of London, "
-        "1998, pp. 163-169.",
-        "S. Kirkpatrick, C. S. Gelatt, and M. P. Vecchi, \"Simulated "
-        "annealing,\" Science, vol. 220, no. 4598, pp. 671-680, Apr. 1983.",
-        "F. Glover, \"Tabu search: A tutorial,\" Interfaces, vol. 20, no. 4, "
-        "pp. 74-94, Jul. 1990.",
-        "M. H. Hansen, N. Karini, and A. E. Eiben, \"Evaluating methods for "
-        "co-evolution,\" in Proc. Genetic and Evolutionary Computation Conf. "
-        "(GECCO), 2002, pp. 210-217.",
-        "A. Shapiro, D. L. Dentcheva, and R. Ruszczyński, Lectures on "
-        "Stochastic Programming: Modeling and Theory. Philadelphia, PA, USA: "
-        "SIAM, 2009.",
-        "J. H. Saltelli et al., \"Variance based sensitivity analysis of model "
-        "output: Design and model selection uncertainty,\" Comput. Phys. "
-        "Commun., vol. 145, no. 2, pp. 280-297, Apr. 2003.",
-        "T. Hastie, R. Tibshirani, and J. Friedman, The Elements of Statistical "
-        "Learning, 2nd ed. New York, NY, USA: Springer, 2009.",
-    ]})
+    B.append({"kind": "refs", "items": [ieee_ref(r) for r in REFERENCES]})
 
     # ---------------- appendix ----------------------------------------
     B.append({"kind": "h1", "text": "Appendix: Reproduction"})
@@ -965,19 +1021,279 @@ def build(d: Data, figs: Path) -> list:
               "BR_N_JOBS=-1 python run_m3_synthetic.py\n\n"
               "# 2. figures of the forecast layer\n"
               "python paper/make_figs_m3.py\n\n"
-              "# 3. leakage measurement (Section IV-C)\n"
+              "# 3. leakage measurement\n"
               "python paper/leakage_iso.py --label synthetic\n\n"
               "# 4. regenerate the paper text from the result files\n"
               "python paper/build_m3_sections.py\n\n"
               "# 5. verify that the text and the result file agree\n"
-              "python paper/save_leakage.py --verify-only"})
+              "python paper/save_leakage.py --verify-only\n\n"
+              "# 6. figures of this section (both panels)\n"
+              "python paper/ieee/make_ieee_figs.py \\\n"
+              "    --unified <workspace>/unified \\\n"
+              "    --panel synthetic=<workspace>/m3syn/data \\\n"
+              "    --panel uci=<workspace>/m3real/data \\\n"
+              "    --out paper/ieee/build/figures\n\n"
+              "# 7. this section, in LaTeX and in Word\n"
+              "python paper/ieee/build_ieee_doc.py --mode section"})
     B.append({"kind": "p", "text":
               "The secondary panel is produced by the same code path through a "
               "second entry point that reads the hourly file of the UCI "
               "repository. Every number quoted above is read from a result file "
               "that the commands above regenerate."})
 
+    if mode == "section":
+        B = to_section(B)
+
     return B
+
+
+# ---------------------------------------------------------------------------
+# section mode
+# ---------------------------------------------------------------------------
+SECTION_TITLE = ("The Prediction Layer: Methodology, Implementation, and "
+                 "Cross-Layer Effects")
+
+SECTION_LEAD = (
+    "This section describes the forecast layer of the pipeline: the panel it "
+    "is fitted on, the estimator set it compares, the cross-validation "
+    "protocol under which the comparison is made, and the evidence that the "
+    "protocol, rather than the choice of estimator, is the binding constraint "
+    "on the reported skill. Two findings are developed. The first is a failure "
+    "mode of panel cross-validation: a fold definition carried as a boolean "
+    "mask does not survive the canonical row order that a modelling pipeline "
+    "applies, and the resulting misidentification is worth more than the "
+    "difference between the candidate models. The second is a measurement: the "
+    "size of the sibling-row leakage channel is a property of the panel rather "
+    "than of the estimator, and is measured here on two panels that disagree "
+    "about it. The section closes with the channel through which forecast error "
+    "reaches dispatching cost, and with the conditions under which that channel "
+    "has a measurable effect.")
+
+
+def to_section(B: list) -> list:
+    """Turn the paper content model into a single section of a larger paper.
+
+    Three things happen. The paper-level framing is cut: the title block, the
+    abstract, the keywords, the introduction, the related work, the conclusion
+    and the bibliography belong to the paper, not to this contribution, and the
+    paper may already have its own. The headings are demoted by one level, so
+    that everything sits under one section heading. The subsections that report "
+    "the optimisation layer's own results are cut as well, because those
+    numbers belong to another member of the group and are being re-run; what is
+    kept of the optimisation layer is the part the coupling argument needs.
+
+    Cross references are written descriptively rather than by number, because
+    the numbering of the host paper is not known here and a wrong number is
+    worse than a description.
+    """
+    def index_of_h1(blocks, text):
+        for i, b in enumerate(blocks):
+            if b["kind"] == "h1" and b["text"] == text:
+                return i
+        raise KeyError(text)
+
+    i_arch = index_of_h1(B, "System Architecture")
+    i_concl = index_of_h1(B, "Conclusion")
+    i_appx = index_of_h1(B, "Appendix: Reproduction")
+    kept = B[i_arch:i_concl] + B[i_appx:]
+
+    # The optimisation layer's own comparison and scalability results are
+    # dropped; the coupling subsection stays, because it is this section's
+    # own cross-layer result.
+    out = []
+    skip = False
+    for b in kept:
+        if b["kind"] in ("h1", "h2"):
+            # The skip ends at the next heading of either level: the section
+            # that follows the dropped subsection must not be swallowed with it.
+            skip = (b["kind"] == "h2"
+                    and b["text"] == "Optimization and Scalability")
+        if not skip:
+            out.append(b)
+
+    demoted = []
+    for b in out:
+        b = dict(b)
+        if b["kind"] == "h1":
+            b["kind"] = "h2"
+            if b["text"] == "Appendix: Reproduction":
+                b["text"] = "Reproduction"
+        elif b["kind"] == "h2":
+            b["kind"] = "h3"
+        demoted.append(b)
+
+    lead = [{"kind": "h1", "text": SECTION_TITLE},
+            {"kind": "p", "text": SECTION_LEAD}]
+    return lead + demoted
+
+
+# ---------------------------------------------------------------------------
+# bibliography
+# ---------------------------------------------------------------------------
+# One structured list, two renderings: the IEEE-formatted entries used by the
+# standalone paper, and the BibTeX file the group paper merges into its own
+# bibliography. The section itself carries no bibliography -- a section of a
+# larger paper inherits the paper's -- but the .bib is written alongside it.
+REFERENCES = [
+    dict(key="fenton19", type="article",
+         authors="P. Fenton and L. P. O'Mellon",
+         title="City bike sharing: A review of recent literature",
+         journal="Environmental Research Letters", volume="14", number="12",
+         artno="123001", month="Dec.", year="2019"),
+    dict(key="uci13", type="misc",
+         authors="{U. Chicago and U. Arizona}",
+         title="Bike sharing dataset",
+         howpublished="UCI Machine Learning Repository",
+         url="https://archive.ics.uci.edu/ml/datasets/bike+sharing+dataset",
+         year="2013"),
+    dict(key="breiman01", type="article",
+         authors="L. Breiman", title="Random forests",
+         journal="Machine Learning", volume="45", number="1",
+         pages="5--32", month="Jan.", year="2001"),
+    dict(key="pedregosa11", type="article",
+         authors="F. Pedregosa and others",
+         title="Scikit-learn: Machine learning in Python",
+         journal="Journal of Machine Learning Research", volume="12",
+         pages="2825--2830", year="2011"),
+    dict(key="rumelhart86", type="article",
+         authors="D. E. Rumelhart, G. E. Hinton, and R. J. Williams",
+         title="Learning representations by back-propagating errors",
+         journal="Nature", volume="323", number="6088", pages="533--536",
+         year="1986"),
+    dict(key="harris20", type="article",
+         authors="C. R. Harris and others", title="Array programming with NumPy",
+         journal="Nature", volume="585", number="7825", pages="357--362",
+         month="Sep.", year="2020"),
+    dict(key="vanerven20", type="inproc",
+         authors="J. V. H. van Erven and B. Januschowski",
+         title="Forecasting with time series cross-validation",
+         booktitle="Proceedings of the 6th International Conference on Time "
+                  "Series Forecasting",
+         pages="1--12", year="2020"),
+    dict(key="makridakis18", type="article",
+         authors="S. Makridakis, M. Spiliotis, and V. Assimakopoulos",
+         title="Statistical and machine learning forecasting methods: Concerns "
+               "and ways forward",
+         journal="PLoS ONE", volume="13", number="3", artno="e0194889",
+         month="Mar.", year="2018"),
+    dict(key="posa98", type="inproc",
+         authors="G. Pósa",
+         title="A highly efficient method for the VRP",
+         booktitle="Advances in Genetic Algorithms", editor="M. D. F. Smith",
+         publisher="University of London", pages="163--169", year="1998"),
+    dict(key="kirkpatrick83", type="article",
+         authors="S. Kirkpatrick, C. D. Gelatt, and M. P. Vecchi",
+         title="Simulated annealing", journal="Science", volume="220",
+         number="4598", pages="671--680", month="Apr.", year="1983"),
+    dict(key="glover90", type="article",
+         authors="F. Glover", title="Tabu search: A tutorial",
+         journal="Interfaces", volume="20", number="4", pages="74--94",
+         month="Jul.", year="1990"),
+    dict(key="hansen02", type="inproc",
+         authors="M. H. Hansen, N. Karini, and A. E. Eiben",
+         title="Evaluating methods for co-evolution",
+         booktitle="Proceedings of the Genetic and Evolutionary Computation "
+                  "Conference",
+         pages="210--217", year="2002"),
+    dict(key="shapiro09", type="book",
+         authors="A. Shapiro, D. L. Dentcheva, and R. Ruszczyński",
+         title="Lectures on Stochastic Programming: Modeling and Theory",
+         publisher="SIAM", address="Philadelphia, PA, USA", year="2009"),
+    dict(key="saltelli03", type="article",
+         authors="J. H. Saltelli and others",
+         title="Variance based sensitivity analysis of model output: Design "
+               "and model selection uncertainty",
+         journal="Computer Physics Communications", volume="145", number="2",
+         pages="280--297", month="Apr.", year="2003"),
+    dict(key="hastie09", type="book",
+         authors="T. Hastie, R. Tibshirani, and J. Friedman",
+         title="The Elements of Statistical Learning", edition="2nd",
+         publisher="Springer", address="New York, NY, USA", year="2009"),
+]
+
+_MONTH = {"Jan.": "jan", "Feb.": "feb", "Mar.": "mar", "Apr.": "apr",
+          "May": "may", "Jun.": "jun", "Jul.": "jul", "Aug.": "aug",
+          "Sep.": "sep", "Oct.": "oct", "Nov.": "nov", "Dec.": "dec"}
+
+
+def ieee_ref(r: dict) -> str:
+    """Render one reference in the IEEE style used by the paper."""
+    t = r["type"]
+    if t == "article":
+        s = (f"{r['authors']}, \"{r['title']},\" {r['journal']}, "
+             f"vol. {r['volume']}")
+        if r.get("number"):
+            s += f", no. {r['number']}"
+        if r.get("artno"):
+            s += f", Art. no. {r['artno']}"
+        if r.get("pages"):
+            s += f", pp. {r['pages'].replace('--', '-')}"
+        if r.get("month"):
+            s += f", {r['month']}"
+        return s + f", {r['year']}."
+    if t == "inproc":
+        s = (f"{r['authors']}, \"{r['title']},\" in {r['booktitle']}")
+        if r.get("editor"):
+            s += f", {r['editor']}, Ed."
+        if r.get("publisher"):
+            s += f". {r['publisher']}"
+        if r.get("pages"):
+            s += f", pp. {r['pages'].replace('--', '-')}"
+        return s + f", {r['year']}."
+    if t == "book":
+        s = f"{r['authors']}, {r['title']}"
+        if r.get("edition"):
+            s += f", {r['edition']} ed."
+        return s + f". {r['address']}: {r['publisher']}, {r['year']}."
+    # misc
+    return (f"{r['authors']}, \"{r['title']},\" {r['howpublished']}, "
+            f"{r['year']}. [Online]. Available: {r['url']}")
+
+
+def bib_ref(r: dict) -> str:
+    """Render one reference as a BibTeX entry."""
+    lines = [f"@article{{{r['key']}," if r["type"] == "article"
+             else f"@inproceedings{{{r['key']}," if r["type"] == "inproc"
+             else f"@book{{{r['key']}," if r["type"] == "book"
+             else f"@misc{{{r['key']},"]
+    fields = [("author", r["authors"])]
+    if r["type"] == "article":
+        fields += [("journal", r["journal"]), ("volume", r["volume"])]
+        if r.get("number"):
+            fields.append(("number", r["number"]))
+        if r.get("pages"):
+            fields.append(("pages", r["pages"]))
+        if r.get("month"):
+            fields.append(("month", _MONTH[r["month"]]))
+    elif r["type"] == "inproc":
+        fields += [("booktitle", r["booktitle"])]
+        if r.get("editor"):
+            fields.append(("editor", r["editor"]))
+        if r.get("publisher"):
+            fields.append(("publisher", r["publisher"]))
+        if r.get("pages"):
+            fields.append(("pages", r["pages"]))
+    elif r["type"] == "book":
+        fields += [("publisher", r["publisher"]), ("address", r["address"])]
+        if r.get("edition"):
+            fields.append(("edition", r["edition"]))
+    else:
+        fields += [("howpublished", r["howpublished"]), ("url", r["url"])]
+    fields.append(("year", r["year"]))
+    for k, v in fields:
+        lines.append(f"  {k} = {{{v}}},")
+    lines.append("}")
+    return "\n".join(lines)
+
+
+def write_bib(out: Path) -> None:
+    """Write the companion BibTeX file for the group paper."""
+    body = "\n\n".join(bib_ref(r) for r in REFERENCES)
+    out.write_text(
+        "% Bibliography of the M3 prediction-layer section.\n"
+        "% Merge these entries into the group paper's own bibliography; the\n"
+        "% section text itself carries no citation markers.\n\n"
+        + body + "\n", encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -1044,7 +1360,21 @@ def esc(t: str) -> str:
     return "".join(out)
 
 
-def emit_latex(blocks: list, meta: dict, out: Path, figdir: Path) -> None:
+SECTION_HEADER = r"""% ---------------------------------------------------------------------------
+% Section fragment -- drop this file into the group paper with
+%
+%     \input{docs/m3/ieee/M3_forecast_layer_section}
+%
+% The figures are read from the sibling directory "figures/". The file carries
+% no preamble and no end-of-document marker: it is meant to be included, not
+% compiled on its own. A standalone wrapper for previewing is written next to
+% it as M3_forecast_layer_section_preview.tex.
+% ---------------------------------------------------------------------------
+"""
+
+
+def emit_latex(blocks: list, meta: dict, out: Path, figdir: Path,
+               mode: str = "section") -> None:
     def sup(t: str) -> str:
         """Render the coefficient of determination as a superscript."""
         t = t.replace("Delta R2", r"$\Delta R^2$")
@@ -1052,13 +1382,16 @@ def emit_latex(blocks: list, meta: dict, out: Path, figdir: Path) -> None:
         return t
 
     L = []
-    L.append(LATEX_PREAMBLE)
-    L[0] = (L[0]
-            .replace("__TITLE__", esc(meta["title"]))
-            .replace("__AUTHORS__", esc(meta["authors"]))
-            .replace("__AFFIL__", esc(meta["affil"]))
-            .replace("__ABSTRACT__", sup(meta["abstract"]))
-            .replace("__INDEX__", meta["index"]))
+    if mode == "section":
+        L.append(SECTION_HEADER)
+    else:
+        L.append(LATEX_PREAMBLE)
+        L[0] = (L[0]
+                .replace("__TITLE__", esc(meta["title"]))
+                .replace("__AUTHORS__", esc(meta["authors"]))
+                .replace("__AFFIL__", esc(meta["affil"]))
+                .replace("__ABSTRACT__", sup(meta["abstract"]))
+                .replace("__INDEX__", meta["index"]))
 
     sec = {"h1": 0, "h2": 0, "h3": 0}
     tab_no = 0
@@ -1071,7 +1404,14 @@ def emit_latex(blocks: list, meta: dict, out: Path, figdir: Path) -> None:
             sec["h3"] = 0
             roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X",
                      "XI", "XII"][sec["h1"] - 1]
-            L.append(f"\\section{{{esc(b['text'])}}}\n\\label{{sec:{roman.lower()}}}")
+            if mode == "section":
+                # A label the host paper can keep; the roman numeral of the
+                # standalone layout would collide with the paper's own.
+                L.append(f"\\section{{{esc(b['text'])}}}\n"
+                         f"\\label{{sec:{roman.lower()}-section}}")
+            else:
+                L.append(f"\\section{{{esc(b['text'])}}}\n"
+                         f"\\label{{sec:{roman.lower()}}}")
         elif k == "h2":
             sec["h2"] += 1
             sec["h3"] = 0
@@ -1109,20 +1449,40 @@ def emit_latex(blocks: list, meta: dict, out: Path, figdir: Path) -> None:
                 f"{hdr}\n\\midrule\n{body}\n\\bottomrule\n\\end{{tabular}}\n"
                 "\\end{table}")
         elif k == "refs":
-            keys = ["fenton19", "uci13", "breiman01", "pedregosa11", "rumelhart86",
-                    "harris20", "vanerven20", "makridakis18", "posa98", "kirkpatrick83",
-                    "glover90", "hansen02", "shapiro09", "saltelli03", "hastie09"]
-            for key, it in zip(keys, b["items"]):
-                L.append(f"\\IEEEbibitem{{{key}}} {it}")
+            L.append("\\begin{thebibliography}{99}")
+            for ref, it in zip(REFERENCES, b["items"]):
+                L.append(f"\\IEEEbibitem{{{ref['key']}}} {it}")
             L.append("\\end{thebibliography}")
-    L.append("\\end{document}\n")
+    if mode != "section":
+        L.append("\\end{document}\n")
     out.write_text("\n\n".join(L), encoding="utf-8")
+
+
+PREVIEW_WRAPPER = r"""% Standalone wrapper for previewing the section fragment.
+% Compile this file, not the fragment: the fragment has no preamble.
+\documentclass[conference]{IEEEtran}
+\usepackage{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage[hyphens]{url}
+\begin{document}
+\input{M3_forecast_layer_section}
+\end{document}
+"""
 
 
 # ---------------------------------------------------------------------------
 # DOCX emitter (IEEE-style layout, two columns)
 # ---------------------------------------------------------------------------
-def emit_docx(blocks: list, meta: dict, out: Path) -> None:
+def emit_docx(blocks: list, meta: dict, out: Path,
+              mode: str = "section") -> None:
     from docx import Document
     from docx.enum.section import WD_SECTION
     from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -1156,9 +1516,13 @@ def emit_docx(blocks: list, meta: dict, out: Path) -> None:
         cols.set(qn("w:space"), "360")
         sectPr.append(cols)
 
-    # The title block and the abstract span both columns, as in IEEEtran; the
-    # body is two-column.
-    set_cols(sec, 1)
+    # In paper mode the title block and the abstract span both columns, as in
+    # IEEEtran, and the body is two-column. In section mode there is no title
+    # block, so the whole document is two-column from the first line.
+    if mode == "section":
+        set_cols(sec, 2)
+    else:
+        set_cols(sec, 1)
 
     def sup(t: str) -> str:
         """Render the coefficient of determination as a superscript."""
@@ -1211,25 +1575,28 @@ def emit_docx(blocks: list, meta: dict, out: Path) -> None:
             tcPr.append(borders)
 
     # ---- front matter
-    para(meta["title"], size=24, bold=True,
-         align=WD_ALIGN_PARAGRAPH.CENTER, space_after=6)
-    para(meta["authors"], size=11, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=2)
-    para(meta["affil"], size=9, italic=True,
-         align=WD_ALIGN_PARAGRAPH.CENTER, space_after=10)
-    para("Abstract", size=10, bold=True, align=WD_ALIGN_PARAGRAPH.CENTER,
-         space_after=2)
-    para(meta["abstract"], size=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=6)
-    p = para("Index Terms—", size=9, bold=True, space_after=10)
-    r = p.add_run(meta["index"])
-    r.font.name = "Times New Roman"
-    r.font.size = Pt(9)
+    if mode != "section":
+        para(meta["title"], size=24, bold=True,
+             align=WD_ALIGN_PARAGRAPH.CENTER, space_after=6)
+        para(meta["authors"], size=11, align=WD_ALIGN_PARAGRAPH.CENTER,
+             space_after=2)
+        para(meta["affil"], size=9, italic=True,
+             align=WD_ALIGN_PARAGRAPH.CENTER, space_after=10)
+        para("Abstract", size=10, bold=True,
+             align=WD_ALIGN_PARAGRAPH.CENTER, space_after=2)
+        para(meta["abstract"], size=9, align=WD_ALIGN_PARAGRAPH.JUSTIFY,
+             space_after=6)
+        p = para("Index Terms—", size=9, bold=True, space_after=10)
+        r = p.add_run(meta["index"])
+        r.font.name = "Times New Roman"
+        r.font.size = Pt(9)
 
-    # switch to the two-column body
-    body_sec = doc.add_section(WD_SECTION.CONTINUOUS)
-    body_sec.page_width, body_sec.page_height = Inches(8.5), Inches(11)
-    body_sec.left_margin = body_sec.right_margin = Inches(0.75)
-    body_sec.top_margin = body_sec.bottom_margin = Inches(1.0)
-    set_cols(body_sec, 2)
+        # switch to the two-column body
+        body_sec = doc.add_section(WD_SECTION.CONTINUOUS)
+        body_sec.page_width, body_sec.page_height = Inches(8.5), Inches(11)
+        body_sec.left_margin = body_sec.right_margin = Inches(0.75)
+        body_sec.top_margin = body_sec.bottom_margin = Inches(1.0)
+        set_cols(body_sec, 2)
 
     roman = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"]
     h1 = h2 = 0
@@ -1240,12 +1607,28 @@ def emit_docx(blocks: list, meta: dict, out: Path) -> None:
         if k == "h1":
             h1 += 1
             h2 = 0
-            para(f"{roman[h1 - 1]}.  {b['text']}", size=10, bold=True,
-                 align=WD_ALIGN_PARAGRAPH.CENTER, space_before=8, space_after=3)
+            if mode == "section":
+                # The section title, as it will appear in the host paper. No
+                # number: the host paper decides it.
+                para(b["text"], size=11, bold=True,
+                     align=WD_ALIGN_PARAGRAPH.CENTER, space_before=0,
+                     space_after=4)
+            else:
+                para(f"{roman[h1 - 1]}.  {b['text']}", size=10, bold=True,
+                     align=WD_ALIGN_PARAGRAPH.CENTER, space_before=8,
+                     space_after=3)
         elif k == "h2":
             h2 += 1
-            para(f"{roman[h1 - 1]}-{chr(ord('A') + h2 - 1)}.  {b['text']}",
-                 size=10, bold=True, italic=True, space_before=6, space_after=2)
+            if mode == "section":
+                para(b["text"], size=10, bold=True, italic=True,
+                     space_before=6, space_after=2)
+            else:
+                para(f"{roman[h1 - 1]}-{chr(ord('A') + h2 - 1)}.  {b['text']}",
+                     size=10, bold=True, italic=True, space_before=6,
+                     space_after=2)
+        elif k == "h3":
+            para(b["text"], size=10, italic=True, space_before=5,
+                 space_after=1)
         elif k == "p":
             para(b["text"], size=10, align=WD_ALIGN_PARAGRAPH.JUSTIFY, space_after=3)
         elif k == "bullet":
@@ -1314,35 +1697,60 @@ def emit_docx(blocks: list, meta: dict, out: Path) -> None:
 
 # ---------------------------------------------------------------------------
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Build the IEEE technical document.")
+    ap = argparse.ArgumentParser(
+        description="Build the M3 prediction-layer section (IEEE format).")
     ap.add_argument("--data-root", default=None,
                     help="directory holding results/ and experiments/")
     ap.add_argument("--out-dir", default=str(HERE / "build"))
     ap.add_argument("--fig-dir", default=None,
                     help="directory holding the PDF figures")
     ap.add_argument("--no-docx", action="store_true")
+    ap.add_argument("--mode", choices=["section", "paper"], default="section",
+                    help="section: one chapter of a larger paper (default); "
+                         "paper: the same content as a standalone IEEE paper")
     args = ap.parse_args()
 
     data_root = resolve_data_root(args.data_root)
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    fig_dir = Path(args.fig_dir) if args.fig_dir else (data_root / "ieee_figs")
-    if not fig_dir.exists():
-        fig_dir = HERE.parent.parent / "ieee_figs"
+    if args.fig_dir:
+        fig_dir = Path(args.fig_dir)
+    else:
+        cands = [HERE / "build" / "figures", data_root / "ieee_figs",
+                 HERE.parent.parent / "ieee_figs"]
+        fig_dir = next((c for c in cands if c.exists()), cands[0])
 
     print(f"data root : {data_root}")
     print(f"figures   : {fig_dir}")
     d = Data(data_root)
-    blocks = build(d, fig_dir)
-    meta = next(b for b in blocks if b["kind"] == "meta")
+    blocks = build(d, fig_dir, mode=args.mode)
+    meta = next((b for b in blocks if b["kind"] == "meta"), None)
+    if meta is None:
+        meta = {"title": "", "authors": "", "affil": "", "abstract": "",
+                "index": ""}
 
-    tex = out_dir / "M3_technical_doc_ieee.tex"
-    emit_latex(blocks, meta, tex, fig_dir)
+    if args.mode == "section":
+        stem = "M3_forecast_layer_section"
+        tex = out_dir / f"{stem}.tex"
+        docx = out_dir / f"{stem}.docx"
+    else:
+        stem = "M3_technical_doc_ieee"
+        tex = out_dir / f"{stem}.tex"
+        docx = out_dir / f"{stem}.docx"
+
+    emit_latex(blocks, meta, tex, fig_dir, mode=args.mode)
     print(f"[ok] {tex}  ({tex.stat().st_size:,} B)")
 
+    if args.mode == "section":
+        preview = out_dir / f"{stem}_preview.tex"
+        preview.write_text(PREVIEW_WRAPPER, encoding="utf-8")
+        print(f"[ok] {preview}  ({preview.stat().st_size:,} B)")
+        bib = out_dir / f"{stem}_refs.bib"
+        write_bib(bib)
+        print(f"[ok] {bib}  ({bib.stat().st_size:,} B)")
+
     if not args.no_docx:
-        docx = out_dir / "M3_technical_doc_ieee.docx"
-        emit_docx(blocks, meta, docx)
+        emit_docx(blocks, meta, docx, mode=args.mode)
         print(f"[ok] {docx}  ({docx.stat().st_size:,} B)")
     return 0
 
